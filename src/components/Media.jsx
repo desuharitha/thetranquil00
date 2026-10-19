@@ -1,95 +1,212 @@
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import { usePlayer } from '../player/PlayerContext.jsx';
+import { useLibrary } from '../state/LibraryContext.jsx';
 
 export const fmt = (s = 0) => {
-  s = Math.floor(s);
+  s = Math.max(0, Math.floor(s));
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = String(s % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
 };
-
+export const fmtDate = (d) => (d ? new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '');
 const hash = (str) => [...str].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+export const hueFor = (item) => 220 + (hash(item.id) % 110); // violet → magenta → blue band
 
-/** Placeholder artwork: uses artworkUrl when provided, else a deterministic gradient. */
+/**
+ * Square artwork. Uses artworkUrl (album cover), then thumbnailUrl (video thumbnail),
+ * then a deterministic gradient placeholder. Failed images fall back gracefully.
+ */
 export function Artwork({ item, hue, label, size = 'md', className = '' }) {
-  if (item?.artworkUrl) return <img className={`art art-${size} ${className}`} src={item.artworkUrl} alt="" loading="lazy" />;
-  const h = hue ?? (item ? 220 + (hash(item.id) % 90) : 250);
-  const style = { '--h': h, '--h2': (h + 40) % 360 };
-  const type = item?.mediaType;
+  const src = item?.artworkUrl || item?.thumbnailUrl;
+  const [failed, setFailed] = useState(null);
+  const h = hue ?? (item ? hueFor(item) : 260);
   return (
-    <div className={`art art-${size} ${className}`} style={style} aria-hidden="true">
-      {label ? <span className="art-label">{label}</span> : <Icon name={type === 'video' ? 'video' : 'music'} size={size === 'xl' ? 64 : size === 'sm' ? 18 : 30} />}
+    <div className={`art art-${size} ${className}`} style={{ '--h': h, '--h2': (h + 45) % 360 }} aria-hidden="true">
+      {src && failed !== src
+        ? <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(src)} />
+        : label ? <span className="art-label">{label}</span>
+          : <Icon name={item?.mediaType === 'video' ? 'video' : 'music'} size={size === 'xl' ? 64 : size === 'sm' ? 18 : 28} />}
+    </div>
+  );
+}
+
+/** 2×2 mosaic of the first four items, like streaming-app playlist covers. */
+export function PlaylistArt({ playlist, items, size = 'md' }) {
+  if (items.length >= 4) {
+    return (
+      <div className={`art art-${size} mosaic`} aria-hidden="true">
+        {items.slice(0, 4).map((m) => <Artwork key={m.id} item={m} size="tile" />)}
+      </div>
+    );
+  }
+  return <Artwork hue={playlist.hue} label={playlist.title[0]} size={size} />;
+}
+
+export function FavButton({ id, className = '', size = 20 }) {
+  const lib = useLibrary();
+  const on = lib.isFavorite(id);
+  return (
+    <button className={`icon-btn fav ${on ? 'is-fav' : ''} ${className}`} onClick={(e) => { e.stopPropagation(); lib.toggleFavorite(id); }}
+      aria-pressed={on} aria-label={on ? 'Remove from favorites' : 'Add to favorites'}>
+      <Icon name="heart" size={size} filled={on} />
+    </button>
+  );
+}
+
+export function AddToPlaylist({ itemId, up = false }) {
+  const lib = useLibrary();
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  const menuId = useId();
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDoc = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); ref.current?.querySelector('button')?.focus(); } };
+    document.addEventListener('pointerdown', onDoc);
+    document.addEventListener('keydown', onKey, true);
+    ref.current?.querySelector('[role=menuitem]')?.focus();
+    return () => { document.removeEventListener('pointerdown', onDoc); document.removeEventListener('keydown', onKey, true); };
+  }, [open]);
+  const add = (pid) => { lib.addToPlaylist(pid, itemId); setOpen(false); };
+  return (
+    <div className="atp" ref={ref}>
+      <button className="icon-btn" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
+        aria-label="Add to playlist" onClick={() => setOpen((o) => !o)}><Icon name="plus" /></button>
+      {open && (
+        <div className={`menu ${up ? 'menu-up' : ''}`} role="menu" id={menuId} aria-label="Add to playlist">
+          <p className="menu-title">Add to playlist</p>
+          {lib.playlists.map((p) => (
+            <button key={p.id} role="menuitem" onClick={() => add(p.id)}>
+              <span>{p.title}</span>{p.itemIds.includes(itemId) && <Icon name="check" size={16} />}
+            </button>
+          ))}
+          <button role="menuitem" className="menu-new" onClick={() => add(lib.createPlaylist())}><Icon name="plus" size={16} /> New playlist</button>
+        </div>
+      )}
     </div>
   );
 }
 
 export function MediaCard({ item, context, progress, subtitle }) {
-  const { playItem, current, playing } = usePlayer();
+  const { playItem, current, playing, toggle } = usePlayer();
   const isCurrent = current?.id === item.id;
   return (
     <article className={`card ${isCurrent ? 'is-current' : ''}`}>
-      <button className="card-hit" onClick={() => playItem(item, context)}
-        aria-label={`Play ${item.title}, ${item.mediaType}, ${fmt(item.duration)}`}>
+      <button className="card-hit" onClick={() => (isCurrent ? toggle() : playItem(item, context))}
+        aria-label={`${isCurrent && playing ? 'Pause' : 'Play'} ${item.title}, ${item.mediaType}, ${fmt(item.duration)}`}>
         <div className="card-art-wrap">
           <Artwork item={item} />
-          <span className="card-play"><Icon name={isCurrent && playing ? 'pause' : 'play'} size={20} /></span>
-          <span className="chip">{item.mediaType === 'video' ? 'Video' : 'Audio'}</span>
-          {progress != null && <span className="card-progress"><span style={{ width: `${progress * 100}%` }} /></span>}
+          <span className="card-play" aria-hidden="true"><Icon name={isCurrent && playing ? 'pause' : 'play'} size={20} /></span>
+          {item.mediaType === 'video' && <span className="chip">{fmt(item.duration)}</span>}
+          {progress != null && <span className="card-progress"><span style={{ width: `${Math.min(1, progress) * 100}%` }} /></span>}
         </div>
         <h3 className="card-title">{item.title}</h3>
-        <p className="card-sub">{subtitle ?? `${item.artist} · ${fmt(item.duration)}`}</p>
+        <p className="card-sub">{subtitle ?? `${item.mediaType === 'video' ? 'Video' : 'Audio'} · ${item.artist}`}</p>
       </button>
+      <FavButton id={item.id} className="card-fav" size={18} />
     </article>
   );
 }
 
-export function CollectionCard({ folder, count, onOpen }) {
+export function CollectionCard({ title, subtitle, hue, href, art }) {
   return (
     <article className="card">
-      <button className="card-hit" onClick={onOpen} aria-label={`Open ${folder.name}, ${count} recordings`}>
-        <div className="card-art-wrap"><Artwork hue={folder.hue} label={folder.name.split(' ').map((w) => w[0]).join('')} /></div>
-        <h3 className="card-title">{folder.name}</h3>
-        <p className="card-sub">{count} recordings</p>
-      </button>
+      <a className="card-hit" href={href}>
+        <div className="card-art-wrap">{art ?? <Artwork hue={hue} label={title.split(/\s+/).map((w) => w[0]).join('').slice(0, 3)} />}</div>
+        <h3 className="card-title">{title}</h3>
+        <p className="card-sub">{subtitle}</p>
+      </a>
     </article>
   );
 }
 
-export function Shelf({ title, action, children }) {
+/** Horizontal shelf with prev/next arrows (desktop) and touch scrolling with snap (mobile). */
+export function Shelf({ title, href, children }) {
+  const row = useRef(null);
+  const id = useId();
+  const [edge, setEdge] = useState({ start: true, end: true });
+  const update = useCallback(() => {
+    const el = row.current; if (!el) return;
+    setEdge({ start: el.scrollLeft <= 4, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 4 });
+  }, []);
+  useEffect(() => {
+    update();
+    const ro = new ResizeObserver(update); ro.observe(row.current);
+    return () => ro.disconnect();
+  }, [update]);
+  const by = (d) => row.current.scrollBy({ left: d * row.current.clientWidth * 0.85, behavior: 'smooth' });
   return (
-    <section className="shelf" aria-label={title}>
-      <div className="shelf-head"><h2>{title}</h2>{action}</div>
-      <div className="shelf-row">{children}</div>
+    <section className="shelf" aria-labelledby={id}>
+      <div className="shelf-head">
+        <h2 id={id}>{href ? <a href={href}>{title}</a> : title}</h2>
+        <div className="shelf-tools">
+          {href && <a className="show-all" href={href}>Show all</a>}
+          <button className="arrow" onClick={() => by(-1)} disabled={edge.start} aria-label={`Scroll ${title} back`}><Icon name="chevronLeft" size={18} /></button>
+          <button className="arrow" onClick={() => by(1)} disabled={edge.end} aria-label={`Scroll ${title} forward`}><Icon name="chevronRight" size={18} /></button>
+        </div>
+      </div>
+      <div className="shelf-row" ref={row} onScroll={update}>{children}</div>
     </section>
   );
 }
 
-export function TrackList({ items, context }) {
-  const { playItem, current, playing } = usePlayer();
+export function TrackList({ items, context, folderName, onRemove }) {
+  const { playItem, current, playing, toggle } = usePlayer();
   return (
-    <ol className="tracklist">
-      {items.map((t, i) => {
-        const cur = current?.id === t.id;
-        return (
-          <li key={t.id} className={cur ? 'is-current' : ''}>
-            <button className="track-row" onClick={() => playItem(t, context ?? items)} aria-current={cur ? 'true' : undefined}
-              aria-label={`Play ${t.title}`}>
-              <span className="track-num">{cur && playing ? <span className="eq" aria-hidden="true"><i /><i /><i /></span> : i + 1}</span>
-              <Artwork item={t} size="sm" />
-              <span className="track-meta"><strong>{t.title}</strong><small>{t.artist} · {t.mediaType === 'video' ? 'Video' : 'Audio'}</small></span>
-              <span className="track-dur">{fmt(t.duration)}</span>
-            </button>
-          </li>
-        );
-      })}
-    </ol>
+    <div className="tl">
+      <div className="tl-row tl-head" aria-hidden="true">
+        <span className="tl-main"><span className="tl-num">#</span><span /><span>Title</span>{folderName && <span className="tl-col">Collection</span>}<span className="tl-date">Added</span></span>
+        <span /><span className="tl-dur"><Icon name="clock" size={16} /></span><span />
+      </div>
+      <ol>
+        {items.map((t, i) => {
+          const cur = current?.id === t.id;
+          return (
+            <li key={t.id} className={`tl-row ${cur ? 'is-current' : ''}`}>
+              <button className={`tl-main ${folderName ? 'with-col' : ''}`} onClick={() => (cur ? toggle() : playItem(t, context ?? items))}
+                aria-current={cur ? 'true' : undefined} aria-label={`${cur && playing ? 'Pause' : 'Play'} ${t.title}`}>
+                <span className="tl-num">
+                  {cur && playing ? <span className="eq" aria-hidden="true"><i /><i /><i /></span> : <span className="n">{i + 1}</span>}
+                  <span className="tl-hover"><Icon name={cur && playing ? 'pause' : 'play'} size={14} /></span>
+                </span>
+                <Artwork item={t} size="sm" />
+                <span className="track-meta"><strong>{t.title}</strong><small>{t.mediaType === 'video' ? 'Video' : 'Audio'} · {t.artist}</small></span>
+                {folderName && <span className="tl-col">{folderName(t.folderId)}</span>}
+                <span className="tl-date">{fmtDate(t.addedAt)}</span>
+              </button>
+              <FavButton id={t.id} size={18} />
+              <span className="tl-dur">{fmt(t.duration)}</span>
+              {onRemove
+                ? <button className="icon-btn" onClick={() => onRemove(t.id)} aria-label={`Remove ${t.title} from playlist`}><Icon name="trash" size={18} /></button>
+                : <AddToPlaylist itemId={t.id} />}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 
-export function SeekBar({ value, max, onSeek, label = 'Seek', compact = false }) {
+export function SeekBar({ value, max, onSeek, label = 'Seek', compact = false, format = fmt }) {
   const pct = max ? (value / max) * 100 : 0;
   return (
     <input type="range" className={`seek ${compact ? 'seek-compact' : ''}`} min={0} max={max || 0} step={1} value={value}
       onChange={(e) => onSeek(Number(e.target.value))} aria-label={label}
-      aria-valuetext={`${fmt(value)} of ${fmt(max)}`} style={{ '--pct': `${pct}%` }} disabled={!max} />
+      aria-valuetext={format === fmt ? `${fmt(value)} of ${fmt(max)}` : format(value)} style={{ '--pct': `${pct}%` }} disabled={!max} />
   );
+}
+
+/** Renders a long list in batches as the user scrolls — keeps 361+ items fast. */
+export function useIncremental(list, step = 60) {
+  const [n, setN] = useState(step);
+  const sentinel = useRef(null);
+  useEffect(() => setN(step), [list, step]);
+  const more = n < list.length;
+  useEffect(() => {
+    const el = sentinel.current; if (!el || !more) return undefined;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) setN((x) => x + step); }, { rootMargin: '400px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [more, step, n]);
+  return { visible: list.slice(0, n), sentinel, more, showMore: () => setN((x) => x + step), remaining: list.length - n };
 }

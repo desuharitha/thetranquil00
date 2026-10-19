@@ -9,7 +9,9 @@
  * @property {string} title
  * @property {string} artist
  * @property {string} folderId      Collection / Drive folder id
- * @property {string|null} artworkUrl  null => UI renders placeholder artwork
+ * @property {string|null} artworkUrl  Album cover. null => UI renders gradient placeholder
+ * @property {string|null} [thumbnailUrl] Video thumbnail, used when artworkUrl is null.
+ *   Artwork is always displayed square (object-fit: cover), so any aspect ratio works.
  * @property {MediaType} mediaType
  * @property {number} duration      Seconds
  * @property {string} sourceId      Provider-specific id (Drive fileId, R2 object key...)
