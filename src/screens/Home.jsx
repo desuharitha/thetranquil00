@@ -27,7 +27,7 @@ export function Home({ data }) {
   const featured = pick(home.featured);
   const favs = pick(lib.favorites);
   const counts = useMemo(() => media.reduce((m, x) => ((m[x.folderId] = (m[x.folderId] || 0) + 1), m), {}), [media]);
-  const newest = useMemo(() => [...media].sort((a, b) => b.addedAt.localeCompare(a.addedAt)).slice(0, LIMIT), [media]);
+  const newest = useMemo(() => [...media].sort((a, b) => (b.addedAt ?? '').localeCompare(a.addedAt ?? '')).slice(0, LIMIT), [media]);
   const audio = useMemo(() => media.filter((m) => m.mediaType === 'audio'), [media]);
   const spot = featured[0];
 
