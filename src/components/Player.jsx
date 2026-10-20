@@ -46,7 +46,7 @@ export function PlaybackBar() {
   const c = p.current;
   return (
     <section className={`pbar ${c ? '' : 'is-idle'}`} aria-label="Playback">
-      {c && <div className="pbar-thin" aria-hidden="true"><span style={{ width: `${(p.position / c.duration) * 100}%` }} /></div>}
+      {c && <div className="pbar-thin" aria-hidden="true"><span style={{ width: `${(p.duration ? p.position / p.duration : 0) * 100}%` }} /></div>}
       <div className="pbar-left">
         {c ? (
           <>
@@ -60,6 +60,8 @@ export function PlaybackBar() {
       </div>
       <div className="pbar-center">
         <Transport />
+        {p.buffering && <small role="status">Buffering…</small>}
+        {p.error && <small role="alert">{p.error}</small>}
         <div className="pbar-seek desk-only">
           <span className="time">{fmt(p.position)}</span>
           <SeekBar value={p.position} max={c?.duration ?? 0} onSeek={p.seek} compact />
@@ -124,11 +126,8 @@ export function ExpandedPlayer() {
         <div className="stage">
           <div className="stage-media" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
             {isVideo ? (
-              /* Video display region. Codex: mount the engine's single <video> element here. */
-              <div className="video-region" data-media-slot="video">
-                <Artwork item={c} size="xl" className="video-poster" />
-                <span className="video-note"><Icon name="video" size={16} /> Video plays here</span>
-              </div>
+              /* The existing engine element moves into this display slot without remounting. */
+              <div className="video-region" data-media-slot="video" ref={p.setMediaHost} />
             ) : (
               <Artwork item={c} size="xl" className={`stage-art ${p.playing ? 'is-playing' : ''}`} />
             )}
@@ -142,6 +141,8 @@ export function ExpandedPlayer() {
             <div className="times"><span>{fmt(p.position)}</span><span>-{fmt(c.duration - p.position)}</span></div>
           </div>
           <Transport big />
+          {p.buffering && <p role="status">Buffering…</p>}
+          {p.error && <p role="alert">{p.error}</p>}
           <div className="stage-volume desk-only"><Volume /></div>
         </div>
 

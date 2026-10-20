@@ -1,3 +1,4 @@
+import { loadR2Catalog } from '../../r2-source.js';
 /**
  * MediaService interface — the single seam between the UI and media infrastructure.
  *
@@ -28,10 +29,38 @@ export const mockMediaService = {
   listPlaylists: async () => mockPlaylists,
   getPlaylist: async (id) => mockPlaylists.find((p) => p.id === id) ?? null,
   getHomeSections: async () => ({ recent: mockRecentIds, featured: mockFeaturedIds, continue: mockContinue }),
-  resolveStreamUrl: async () => null, // mock: player simulates progress
+  resolveStreamUrl: async () => null, // mock entries deliberately have no playable source
 };
 
-let active = mockMediaService;
+let samplePromise;
+const samples = () => samplePromise ??= loadR2Catalog().then(tracks => tracks.map(t => ({
+  id: t.id,
+  title: t.name.replace(/\.[^.]+$/, ''),
+  artist: 'Tranquil',
+  folderId: 'r2-samples',
+  artworkUrl: null,
+  thumbnailUrl: null,
+  mediaType: t.mimeType.startsWith('video/') ? 'video' : 'audio',
+  duration: 0, // Loaded from the real media element, never guessed from file size.
+  sourceId: t.id,
+  sourceProvider: 'r2',
+  playbackUrl: t.url,
+})));
+const folders = [{ id: 'r2-samples', name: 'Sound Cave Samples', description: 'Three real recordings', hue: 262 }];
+
+/** @type {MediaService} */
+export const r2MediaService = {
+  listMedia: samples,
+  listFolders: async () => folders,
+  listPlaylists: async () => [],
+  getPlaylist: async () => null,
+  getHomeSections: async () => {
+    const ids = (await samples()).map(t => t.id);
+    return { recent: ids, featured: ids, continue: [] };
+  },
+  resolveStreamUrl: async item => (await samples()).find(t => t.id === item.id)?.playbackUrl ?? null,
+};
+let active = r2MediaService;
 
 /** @param {MediaService} impl */
 export function setMediaService(impl) { active = impl; }
