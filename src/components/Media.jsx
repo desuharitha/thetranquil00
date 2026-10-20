@@ -8,6 +8,7 @@ export const fmt = (s = 0) => {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = String(s % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
 };
+export const hasDuration = (seconds) => Number.isFinite(seconds) && seconds > 0;
 export const fmtDate = (d) => (d ? new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '');
 const hash = (str) => [...str].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 export const hueFor = (item) => 220 + (hash(item.id) % 110); // violet → magenta → blue band
@@ -93,11 +94,11 @@ export function MediaCard({ item, context, progress, subtitle }) {
   return (
     <article className={`card ${isCurrent ? 'is-current' : ''}`}>
       <button className="card-hit" onClick={() => (isCurrent ? toggle() : playItem(item, context))}
-        aria-label={`${isCurrent && playing ? 'Pause' : 'Play'} ${item.title}, ${item.mediaType}, ${fmt(item.duration)}`}>
+        aria-label={`${isCurrent && playing ? 'Pause' : 'Play'} ${item.title}, ${item.mediaType}${hasDuration(item.duration) ? `, ${fmt(item.duration)}` : ''}`}>
         <div className="card-art-wrap">
           <Artwork item={item} />
           <span className="card-play" aria-hidden="true"><Icon name={isCurrent && playing ? 'pause' : 'play'} size={20} /></span>
-          {item.mediaType === 'video' && <span className="chip">{fmt(item.duration)}</span>}
+          {item.mediaType === 'video' && hasDuration(item.duration) && <span className="chip">{fmt(item.duration)}</span>}
           {progress != null && <span className="card-progress"><span style={{ width: `${Math.min(1, progress) * 100}%` }} /></span>}
         </div>
         <h3 className="card-title">{item.title}</h3>
@@ -175,7 +176,7 @@ export function TrackList({ items, context, folderName, onRemove }) {
                 <span className="tl-date">{fmtDate(t.addedAt)}</span>
               </button>
               <FavButton id={t.id} size={18} />
-              <span className="tl-dur">{fmt(t.duration)}</span>
+              <span className="tl-dur">{hasDuration(t.duration) ? fmt(t.duration) : ''}</span>
               {onRemove
                 ? <button className="icon-btn" onClick={() => onRemove(t.id)} aria-label={`Remove ${t.title} from playlist`}><Icon name="trash" size={18} /></button>
                 : <AddToPlaylist itemId={t.id} />}

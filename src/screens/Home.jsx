@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import Icon from '../components/Icon.jsx';
-import { Artwork, CollectionCard, FavButton, MediaCard, PlaylistArt, Shelf, fmt } from '../components/Media.jsx';
+import { Artwork, CollectionCard, FavButton, MediaCard, PlaylistArt, Shelf, fmt, hasDuration } from '../components/Media.jsx';
 import { usePlayer } from '../player/PlayerContext.jsx';
 import { useLibrary } from '../state/LibraryContext.jsx';
 
@@ -71,7 +71,7 @@ export function Home({ data }) {
 
       <Shelf title="Continue listening">
         {home.continue.map(({ id, position }) => byId[id] && (
-          <MediaCard key={id} item={byId[id]} progress={position / byId[id].duration} subtitle={`${fmt(byId[id].duration - position)} left`} />
+          <MediaCard key={id} item={byId[id]} progress={hasDuration(byId[id].duration) ? position / byId[id].duration : undefined} subtitle={hasDuration(byId[id].duration) ? `${fmt(byId[id].duration - position)} left` : undefined} />
         ))}
       </Shelf>
       <Shelf title="Recently played" href="#/library/recent">{recent.map((m) => <MediaCard key={m.id} item={m} context={recent} />)}</Shelf>

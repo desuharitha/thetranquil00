@@ -449,3 +449,23 @@ ol { list-style: none; margin: 0; padding: 0; }
 @media (max-width: 1023px) {
   .expanded-video .expanded-body.with-queue { grid-template-rows: minmax(360px, 1fr) auto; }
 }
+
+/* Mobile Home polish; desktop spacing and artwork remain unchanged. */
+@media (max-width: 1023px) {
+  .app { height: 100vh; height: 100dvh; }
+  .home .home-head { margin-bottom: 14px; }
+  .home .quick-grid { margin-bottom: 18px; }
+  .home .spotlight { margin-bottom: 20px; }
+  .home .shelf { margin-bottom: 18px; }
+  .home .shelf:not(:has(.shelf-row > *)) { display: none; }
+  .home .card { content-visibility: visible; }
+  .home .card-title, .home .spot-body h2, .home .quick-title {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    white-space: normal; overflow: hidden; overflow-wrap: anywhere;
+  }
+  .tabbar {
+    min-width: 0; grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right);
+  }
+  .tabbar a { min-height: 48px; }
+}
