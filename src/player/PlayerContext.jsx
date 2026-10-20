@@ -110,6 +110,8 @@ export function PlayerProvider({ children }) {
     setPlaying(false);
     setBuffering(!!raw);
     if (!raw) return;
+    // Selecting a video should reveal its picture, not leave it in the hidden mini-player engine.
+    if (raw.mediaType === 'video') setExpanded(true);
     getMediaService().resolveStreamUrl(raw).then(url => {
       if (!alive || id !== generation.current) return;
       if (!url) throw Error('No playable source');
