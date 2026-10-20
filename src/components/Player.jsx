@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import { AddToPlaylist, Artwork, FavButton, SeekBar, fmt, hueFor } from './Media.jsx';
 import { usePlayer } from '../player/PlayerContext.jsx';
@@ -82,6 +82,7 @@ export function ExpandedPlayer() {
   const p = usePlayer();
   const ref = useRef(null);
   const touch = useRef(null);
+  const [fullscreenNotice, setFullscreenNotice] = useState('');
   const c = p.current;
 
   useEffect(() => {
@@ -89,7 +90,7 @@ export function ExpandedPlayer() {
     const prevFocus = document.activeElement;
     ref.current?.querySelector('.collapse-btn')?.focus();
     const onKey = (e) => {
-      if (e.key === 'Escape') p.setExpanded(false);
+      if (e.key === 'Escape' && !document.fullscreenElement && !ref.current?.querySelector('video')?.webkitDisplayingFullscreen) p.setExpanded(false);
       if (e.key === 'Tab' && ref.current) { // focus trap
         const f = ref.current.querySelectorAll('button:not([disabled]), input:not([disabled])');
         const first = f[0], last = f[f.length - 1];
@@ -100,6 +101,37 @@ export function ExpandedPlayer() {
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('keydown', onKey); prevFocus?.focus?.(); };
   }, [p.expanded]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!p.expanded) return;
+    const video = ref.current?.querySelector('video');
+    const restoreControls = () => {
+      if (video && !document.fullscreenElement && !video.webkitDisplayingFullscreen) video.controls = false;
+    };
+    document.addEventListener('fullscreenchange', restoreControls);
+    video?.addEventListener('webkitendfullscreen', restoreControls);
+    return () => {
+      document.removeEventListener('fullscreenchange', restoreControls);
+      video?.removeEventListener('webkitendfullscreen', restoreControls);
+      if (video) video.controls = false;
+    };
+  }, [p.expanded, c?.id]);
+
+  const openVideoFullscreen = async () => {
+    const video = ref.current?.querySelector('video');
+    if (!video) return;
+    setFullscreenNotice('');
+    try {
+      // Native controls remain accessible while the same engine fills the screen.
+      video.controls = true;
+      if (video.requestFullscreen && document.fullscreenEnabled) await video.requestFullscreen();
+      else if (video.webkitEnterFullscreen && video.webkitSupportsFullscreen !== false) video.webkitEnterFullscreen();
+      else throw new Error('Fullscreen unavailable');
+    } catch {
+      video.controls = false;
+      setFullscreenNotice('Fullscreen is unavailable in this browser. You can keep watching here or rotate your device.');
+    }
+  };
 
   if (!p.expanded || !c) return null;
   const isVideo = c.mediaType === 'video';
@@ -114,7 +146,7 @@ export function ExpandedPlayer() {
   };
 
   return (
-    <div className="expanded" role="dialog" aria-modal="true" aria-label={`Player: ${c.title}`} ref={ref} style={{ '--h': hueFor(c) }}>
+    <div className={`expanded ${isVideo ? 'expanded-video' : ''}`} role="dialog" aria-modal="true" aria-label={`Player: ${c.title}`} ref={ref} style={{ '--h': hueFor(c) }}>
       <div className="expanded-bg" aria-hidden="true" />
       <header className="expanded-head">
         <button className="icon-btn collapse-btn" onClick={() => p.setExpanded(false)} aria-label="Close full-screen player"><Icon name="chevronDown" size={26} /></button>
@@ -134,13 +166,16 @@ export function ExpandedPlayer() {
           </div>
           <div className="stage-meta">
             <div><h2>{c.title}</h2><p>{c.artist}</p></div>
-            <div className="stage-meta-actions"><AddToPlaylist itemId={c.id} up /><FavButton id={c.id} size={24} /></div>
+            <div className="stage-meta-actions">
+              {isVideo && <button className="icon-btn" onClick={openVideoFullscreen} aria-label="Enter video fullscreen" title="Fullscreen"><Icon name="expand" size={24} /></button>}
+              <AddToPlaylist itemId={c.id} up /><FavButton id={c.id} size={24} /></div>
           </div>
           <div className="stage-seek">
             <SeekBar value={p.position} max={c.duration} onSeek={p.seek} />
             <div className="times"><span>{fmt(p.position)}</span><span>-{fmt(c.duration - p.position)}</span></div>
           </div>
           <Transport big />
+          {isVideo && fullscreenNotice && <p role="status">{fullscreenNotice}</p>}
           {p.buffering && <p role="status">Buffering…</p>}
           {p.error && <p role="alert">{p.error}</p>}
           <div className="stage-volume desk-only"><Volume /></div>

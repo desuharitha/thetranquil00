@@ -430,3 +430,22 @@ ol { list-style: none; margin: 0; padding: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
 }
+
+/* Video uses the viewport remainder; audio artwork keeps its existing layout. */
+.expanded-video { height: 100vh; height: 100dvh; }
+.expanded-video .expanded-head { flex-shrink: 0; }
+.expanded-video .stage {
+  height: 100%; min-height: 360px; max-width: none; justify-content: flex-start;
+  gap: 12px; padding: 8px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.expanded-video .stage > * { flex-shrink: 0; }
+.expanded-video .stage-media { flex: 1 1 0; min-height: 120px; min-width: 0; align-items: center; }
+.expanded-video .video-region { height: 100%; aspect-ratio: auto; min-height: 0; }
+.expanded-video .video-region video {
+  position: absolute; inset: 0; width: 100%; height: 100%; max-height: none !important; object-fit: contain; object-position: center;
+}
+.expanded-video .video-region video:fullscreen { background: #000; object-fit: contain; }
+.expanded-video .stage > [role] { margin: 0; font-size: .8rem; text-align: center; }
+@media (max-width: 1023px) {
+  .expanded-video .expanded-body.with-queue { grid-template-rows: minmax(360px, 1fr) auto; }
+}
