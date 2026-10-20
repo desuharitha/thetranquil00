@@ -1,0 +1,9 @@
+{
+  "driveFolderId": "1ZT5aiFU4F3PoJhNq8TA6gZDkaCmOt9Id",
+  "r2Catalog": "r2-catalog.json",
+  "outputDir": ".media",
+  "cacheTtlSeconds": 900,
+  "requestIntervalMs": 250,
+  "maxRequests": 100,
+  "source": "samples"
+}
