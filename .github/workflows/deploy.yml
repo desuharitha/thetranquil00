@@ -26,6 +26,11 @@ jobs:
       - run: npm run build
       - name: Add the three-track audio preview entry point
         run: cp dist/app.html dist/audio.html
+      - name: Add the library test when its streaming catalog is available
+        run: |
+          if test -f dist/library-test/tracks.json; then
+            cp dist/app.html dist/library-test.html
+          fi
       - uses: actions/configure-pages@v5
         with:
           enablement: true

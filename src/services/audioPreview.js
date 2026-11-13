@@ -1,15 +1,17 @@
 import { setMediaService } from './mediaService.js';
 
-export function enableAudioPreview() {
-  const assetPath = import.meta.env.DEV ? '.media/audio-preview/' : 'audio-preview/';
+export function enableAudioPreview({ batch = false } = {}) {
+  const assetPath = batch
+    ? (import.meta.env.DEV ? '.media/Nirvana/' : 'library-test/')
+    : (import.meta.env.DEV ? '.media/audio-preview/' : 'audio-preview/');
   const directory = new URL(import.meta.env.BASE_URL + assetPath, location.origin);
-  const folder = { id: 'audio-preview', name: 'Audio Preview', description: 'Three local recordings', hue: 262, mediaType: 'audio' };
+  const folder = { id: batch ? 'n-for-teat' : 'audio-preview', name: batch ? 'Nirvana' : 'Audio Preview', description: batch ? 'Alphabetical audio collection' : 'Three recordings', hue: 262, mediaType: 'audio' };
   let loading;
   const listMedia = () => loading ??= fetch(new URL('tracks.json', directory)).then(async response => {
-    if (!response.ok) throw new Error('Local audio preview files are unavailable.');
-    return (await response.json()).map(({ id, title }) => ({
-      id, title, artist: 'Tranquil', folderId: folder.id, mediaType: 'audio', duration: 0,
-      artworkUrl: null, sourceId: id, playbackUrl: new URL(id + '.m4a', directory).href,
+    if (!response.ok) throw new Error('The audio catalog is unavailable.');
+    return (await response.json()).map(({ id, title, artist = 'The_Tranquil', file, playbackUrl }) => ({
+      id, title, artist, folderId: folder.id, mediaType: 'audio', duration: 0,
+      artworkUrl: null, sourceId: id, playbackUrl: playbackUrl ?? new URL(file || id + '.m4a', directory).href,
     }));
   });
   setMediaService({
