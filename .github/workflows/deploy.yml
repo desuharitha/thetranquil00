@@ -24,6 +24,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - name: Add the three-track audio preview entry point
+        run: cp dist/app.html dist/audio.html
       - uses: actions/configure-pages@v5
         with:
           enablement: true

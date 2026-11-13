@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
+import tranquilLogo from '../assets/tranquil-logo.jpeg';
 import { AddToPlaylist, Artwork, FavButton, SeekBar, fmt, hueFor } from './Media.jsx';
 import { usePlayer } from '../player/PlayerContext.jsx';
 
@@ -146,7 +147,7 @@ export function ExpandedPlayer() {
   };
 
   return (
-    <div className={`expanded ${isVideo ? 'expanded-video' : ''}`} role="dialog" aria-modal="true" aria-label={`Player: ${c.title}`} ref={ref} style={{ '--h': hueFor(c) }}>
+    <div className={`expanded ${isVideo ? 'expanded-video' : 'expanded-audio'}`} role="dialog" aria-modal="true" aria-label={`Player: ${c.title}`} ref={ref} style={{ '--h': hueFor(c) }}>
       <div className="expanded-bg" aria-hidden="true" />
       <header className="expanded-head">
         <button className="icon-btn collapse-btn" onClick={() => p.setExpanded(false)} aria-label="Close full-screen player"><Icon name="chevronDown" size={26} /></button>
@@ -156,29 +157,35 @@ export function ExpandedPlayer() {
 
       <div className={`expanded-body ${p.queueOpen ? 'with-queue' : ''}`}>
         <div className="stage">
-          <div className="stage-media" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-            {isVideo ? (
-              /* The existing engine element moves into this display slot without remounting. */
+          {isVideo && (
+            <div className="stage-media" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
               <div className="video-region" data-media-slot="video" ref={p.setMediaHost} />
-            ) : (
-              <Artwork item={c} size="xl" className={`stage-art ${p.playing ? 'is-playing' : ''}`} />
-            )}
+            </div>
+          )}
+          {!isVideo && (
+            <div className="stage-media" aria-hidden="true">
+              <div className={`piano-record ${p.playing ? 'is-playing' : ''}`}>
+                <img className="piano-record-disc" src={tranquilLogo} alt="" draggable={false} />
+              </div>
+            </div>
+          )}
+          <div className="stage-controls">
+            <div className="stage-meta">
+              <div><h2>{c.title}</h2><p>{c.artist}</p></div>
+              {isVideo && <div className="stage-meta-actions">
+                <button className="icon-btn" onClick={openVideoFullscreen} aria-label="Enter video fullscreen" title="Fullscreen"><Icon name="expand" size={24} /></button>
+                <AddToPlaylist itemId={c.id} up /><FavButton id={c.id} size={24} /></div>}
+            </div>
+            <div className="stage-seek">
+              <SeekBar value={p.position} max={c.duration} onSeek={p.seek} />
+              <div className="times"><span>{fmt(p.position)}</span><span>-{fmt(c.duration - p.position)}</span></div>
+            </div>
+            <Transport big />
+            {isVideo && fullscreenNotice && <p role="status">{fullscreenNotice}</p>}
+            {p.buffering && <p role="status">Buffering…</p>}
+            {p.error && <p role="alert">{p.error}</p>}
+            <div className={`stage-volume ${isVideo ? "desk-only" : ""}`}><Volume /></div>
           </div>
-          <div className="stage-meta">
-            <div><h2>{c.title}</h2><p>{c.artist}</p></div>
-            <div className="stage-meta-actions">
-              {isVideo && <button className="icon-btn" onClick={openVideoFullscreen} aria-label="Enter video fullscreen" title="Fullscreen"><Icon name="expand" size={24} /></button>}
-              <AddToPlaylist itemId={c.id} up /><FavButton id={c.id} size={24} /></div>
-          </div>
-          <div className="stage-seek">
-            <SeekBar value={p.position} max={c.duration} onSeek={p.seek} />
-            <div className="times"><span>{fmt(p.position)}</span><span>-{fmt(c.duration - p.position)}</span></div>
-          </div>
-          <Transport big />
-          {isVideo && fullscreenNotice && <p role="status">{fullscreenNotice}</p>}
-          {p.buffering && <p role="status">Buffering…</p>}
-          {p.error && <p role="alert">{p.error}</p>}
-          <div className="stage-volume desk-only"><Volume /></div>
         </div>
 
         {p.queueOpen && (
