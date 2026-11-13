@@ -127,7 +127,7 @@ export function Browse({ data, route, navigate, mode }) {
       ) : view === 'grid' ? (
         <div className="grid">{visible.map((m) => <MediaCard key={m.id} item={m} context={items} />)}</div>
       ) : (
-        <TrackList items={visible} context={items} folderName={folderName} />
+        <TrackList items={visible} context={items} folderName={folders.length ? folderName : undefined} />
       )}
       {more && (
         <div className="more" ref={sentinel}>
