@@ -1,0 +1,17 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId}/library/main {
+      allow read, delete: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['library', 'revision'])
+        && request.resource.data.revision is int
+        && request.resource.data.library is map
+        && request.resource.data.library.keys().hasOnly(['favorites', 'recent', 'playlists'])
+        && request.resource.data.library.favorites is list
+        && request.resource.data.library.recent is list
+        && request.resource.data.library.recent.size() <= 50
+        && request.resource.data.library.playlists is list;
+    }
+  }
+}

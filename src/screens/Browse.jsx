@@ -3,6 +3,7 @@ import Icon from '../components/Icon.jsx';
 import { MediaCard, TrackList, useIncremental } from '../components/Media.jsx';
 import { usePlayer } from '../player/PlayerContext.jsx';
 import { useLibrary } from '../state/LibraryContext.jsx';
+import { PlaylistsIndex } from './Playlists.jsx';
 
 const SORTS = {
   date: { label: 'Recently added', fn: (a, b) => (b.addedAt ?? '').localeCompare(a.addedAt ?? '') },
@@ -63,13 +64,17 @@ export function Browse({ data, route, navigate, mode }) {
     ...folders.filter((f) => mode !== 'videos' || f.mediaType === 'video').map((f) => ({ id: f.id, label: f.name, folder: true })),
   ];
   const active = folderMap[collection]?.name ?? pills.find((p) => p.id === collection)?.label;
+  const showPlaylists = mode === 'library' && collection === 'all' && (type === 'all' || type === 'playlists');
+  const matchingPlaylists = data.playlists.filter(playlist => playlist.title.toLowerCase().includes(q.trim().toLowerCase()));
 
   return (
     <div className="browse">
       <header className="page-head">
         <div>
           <h1>{title}</h1>
-          <p className="muted" aria-live="polite">{items.length.toLocaleString()} {items.length === 1 ? 'recording' : 'recordings'}{collection !== 'all' && active ? ` in ${active}` : ''}{q ? ` matching “${q}”` : ''}</p>
+          <p className="muted" aria-live="polite">{type === 'playlists'
+            ? `${matchingPlaylists.length} playlists`
+            : `${items.length.toLocaleString()} ${items.length === 1 ? 'recording' : 'recordings'}`}{collection !== 'all' && active ? ` in ${active}` : ''}{q ? ` matching “${q}”` : ''}</p>
         </div>
         <div className="page-actions">
           <button className="play-btn play-btn-lg" disabled={!items.length} onClick={() => { setShuffle(false); playQueue(items); }} aria-label={`Play all ${items.length}`}><Icon name="play" size={24} /></button>
@@ -85,9 +90,11 @@ export function Browse({ data, route, navigate, mode }) {
         </label>
         {mode !== 'videos' && (
           <div className="segmented" role="radiogroup" aria-label="Media type">
-            {['all', 'audio', 'video'].map((t) => (
-              <button key={t} role="radio" aria-checked={type === t} className={type === t ? 'is-on' : ''} onClick={() => setType(t)}>
-                {t === 'all' ? 'All' : t === 'audio' ? 'Audio' : 'Video'}
+            {(mode === 'library' ? ['all', 'audio', 'video', 'playlists'] : ['all', 'audio', 'video']).map((t) => (
+              <button key={t} role="radio" aria-checked={type === t} className={type === t ? 'is-on' : ''} onClick={() => {
+                navigate({ name: route.name, type: t === 'all' ? undefined : t, q: route.q });
+              }}>
+                {t === 'all' ? 'All' : t === 'audio' ? 'Audio' : t === 'playlists' ? 'Playlists' : 'Video'}
               </button>
             ))}
           </div>
@@ -105,7 +112,7 @@ export function Browse({ data, route, navigate, mode }) {
         </div>
       </div>
 
-      {pills.length > 0 && (
+      {type !== 'playlists' && pills.length > 0 && (
         <div className="pills pills-scroll" role="group" aria-label="Collections">
           {pills.map((p) => (
             <button key={p.id} className={`pill ${collection === p.id ? 'is-on' : ''}`} aria-pressed={collection === p.id} onClick={() => go(p.id)}>
@@ -115,7 +122,8 @@ export function Browse({ data, route, navigate, mode }) {
         </div>
       )}
 
-      {items.length === 0 ? (
+      {showPlaylists && <PlaylistsIndex data={{ ...data, playlists: matchingPlaylists }} navigate={navigate} embedded />}
+      {type !== 'playlists' && (items.length === 0 ? (
         <div className="empty">
           <Icon name={mode === 'favorites' || collection === 'favorites' ? 'heart' : 'search'} size={36} />
           {mode === 'favorites' || collection === 'favorites'
@@ -128,8 +136,8 @@ export function Browse({ data, route, navigate, mode }) {
         <div className="grid">{visible.map((m) => <MediaCard key={m.id} item={m} context={items} />)}</div>
       ) : (
         <TrackList items={visible} context={items} folderName={folders.length ? folderName : undefined} />
-      )}
-      {more && (
+      ))}
+      {type !== 'playlists' && more && (
         <div className="more" ref={sentinel}>
           <button className="btn btn-ghost" onClick={showMore}>Show more ({remaining} remaining)</button>
         </div>

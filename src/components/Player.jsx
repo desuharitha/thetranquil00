@@ -172,9 +172,9 @@ export function ExpandedPlayer() {
           <div className="stage-controls">
             <div className="stage-meta">
               <div><h2>{c.title}</h2><p>{c.artist}</p></div>
-              {isVideo && <div className="stage-meta-actions">
-                <button className="icon-btn" onClick={openVideoFullscreen} aria-label="Enter video fullscreen" title="Fullscreen"><Icon name="expand" size={24} /></button>
-                <AddToPlaylist itemId={c.id} up /><FavButton id={c.id} size={24} /></div>}
+              <div className="stage-meta-actions">
+                {isVideo && <button className="icon-btn" onClick={openVideoFullscreen} aria-label="Enter video fullscreen" title="Fullscreen"><Icon name="expand" size={24} /></button>}
+                <AddToPlaylist itemId={c.id} up /><FavButton id={c.id} size={24} /></div>
             </div>
             <div className="stage-seek">
               <SeekBar value={p.position} max={c.duration} onSeek={p.seek} />

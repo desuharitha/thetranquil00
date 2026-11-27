@@ -71,7 +71,7 @@ export function AddToPlaylist({ itemId, up = false }) {
   const add = (pid) => { lib.addToPlaylist(pid, itemId); setOpen(false); };
   return (
     <div className="atp" ref={ref}>
-      <button className="icon-btn" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
+      <button className="icon-btn" title="Add to playlist" disabled={lib.libraryLoading} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
         aria-label="Add to playlist" onClick={() => setOpen((o) => !o)}><Icon name="plus" /></button>
       {open && (
         <div className={`menu ${up ? 'menu-up' : ''}`} role="menu" id={menuId} aria-label="Add to playlist">

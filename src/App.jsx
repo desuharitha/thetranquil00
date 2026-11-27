@@ -8,6 +8,7 @@ import { PlaylistsIndex, PlaylistScreen } from './screens/Playlists.jsx';
 import { PlayerProvider, usePlayer } from './player/PlayerContext.jsx';
 import { LibraryProvider, useLibrary } from './state/LibraryContext.jsx';
 import { getMediaService } from './services/mediaService.js';
+import { AccountProvider, useAccount } from './state/AccountContext.jsx';
 
 /* Hash routing keeps GitHub Pages happy under /thetranquil00/ with no server rewrites.
    Format: #/name[/arg][?q=..&type=..] */
@@ -37,6 +38,22 @@ function Logo() {
       <span className="logo-text"><strong>TheTranquil00</strong><small>Tranquils Sound Cave</small></span>
     </a>
   );
+}
+
+function AccountControls() {
+  const account = useAccount();
+  const library = useLibrary();
+  return <div className="account-controls">
+    {account.configured && <button className="btn btn-ghost" disabled={account.loading || account.busy || library.pendingChanges}
+      onClick={account.changeAccount}>
+      {account.loading || account.busy ? 'Please wait…' : account.user ? 'Sign out' : 'Sign in with Google'}
+    </button>}
+    {account.user && <span className="muted">{account.user.displayName || 'Your account'}</span>}
+    <span className="muted" role="status">{library.libraryLoading ? 'Loading your library…' :
+      library.syncing ? 'Saving…' : account.user ? 'Personal library' : 'Saved on this browser'}</span>
+    {(account.error || library.syncError) && <p role="alert" className="error">{account.error || library.syncError}</p>}
+    {library.syncError && <button className="btn btn-ghost" onClick={library.retrySync}>Retry sync</button>}
+  </div>;
 }
 
 function Shell() {
@@ -128,6 +145,7 @@ function Shell() {
         </header>
 
         <div className="content">
+          <AccountControls />
           {error && <p role="alert" className="error">{error}</p>}
           {!data && !error && <div className="loading" role="status">Loading collection…</div>}
           {data && route.name === 'home' && <Home data={data} />}
@@ -152,5 +170,5 @@ function Shell() {
 }
 
 export default function App() {
-  return <LibraryProvider><PlayerProvider><Shell /></PlayerProvider></LibraryProvider>;
+  return <AccountProvider><LibraryProvider><PlayerProvider><Shell /></PlayerProvider></LibraryProvider></AccountProvider>;
 }
