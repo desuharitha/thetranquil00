@@ -361,6 +361,22 @@ ol { list-style: none; margin: 0; padding: 0; }
 .expanded-audio .stage-volume { width: min(100%, 180px); }
 .expanded-audio .stage-volume .volume { width: 100%; }
 .expanded-audio .stage-volume .seek::-webkit-slider-thumb { opacity: 1; }
+@media (orientation: portrait) {
+  .expanded-audio .stage {
+    display: grid; grid-template-rows: minmax(72px, 1fr) auto;
+    justify-items: center; align-content: start; min-height: 0; height: 100%;
+    gap: 12px; padding: 8px 20px max(20px, env(safe-area-inset-bottom));
+  }
+  .expanded-audio .stage-media { min-height: 0; height: 100%; align-items: center; }
+  .expanded-audio .piano-record { width: auto; height: 100%; max-height: 360px; max-width: 100%; }
+  .expanded-audio .stage-controls { gap: 6px; }
+  .expanded-audio .stage-meta { gap: 4px; }
+  .expanded-audio .stage-meta h2 {
+    font-size: clamp(1.25rem, 5vw, 2rem); display: -webkit-box;
+    -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  }
+  .expanded-audio .transport .play-btn { width: 60px; height: 60px; }
+}
 @media (orientation: landscape) and (min-width: 560px) {
   .expanded-audio .stage {
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 1.15fr);
