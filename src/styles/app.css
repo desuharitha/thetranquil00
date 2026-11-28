@@ -214,6 +214,7 @@ ol { list-style: none; margin: 0; padding: 0; }
 .tl { margin: 0 -8px; }
 .tl-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px 56px 44px; align-items: center; gap: 4px; border-radius: 6px; padding-right: 4px; transition: background .15s; content-visibility: auto; contain-intrinsic-size: auto 60px; }
 .tl ol .tl-row:hover, .tl ol .tl-row:focus-within { background: var(--surface); }
+.tl-row:focus-within { content-visibility: visible; position: relative; z-index: 31; }
 .tl-row.is-current { background: rgba(139, 123, 255, .1); }
 .tl-row.is-current .track-meta strong { color: #c2b8ff; }
 .tl-head { color: var(--muted); font-size: .78rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; border-bottom: 1px solid var(--line); border-radius: 0; margin-bottom: 8px; min-height: 36px; }
