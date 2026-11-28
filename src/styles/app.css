@@ -558,3 +558,16 @@ ol { list-style: none; margin: 0; padding: 0; }
 .playlist-picker ul { list-style: none; padding: 0; max-height: 360px; overflow-y: auto; }
 .playlist-picker li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
 .playlist-picker li span { min-width: 0; overflow-wrap: anywhere; }
+.playlist-dialog {
+  position: fixed; inset: 0; margin: auto; padding: 0;
+  width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 48px);
+  color: var(--text); background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: 16px; box-shadow: 0 20px 70px #000b; overflow-y: auto;
+}
+.playlist-dialog::backdrop { background: #0009; }
+.playlist-dialog-body { display: grid; gap: 12px; padding: 20px; }
+.playlist-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.playlist-dialog h2 { font-size: 1.2rem; }
+.playlist-choice { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 10px; text-align: left; border-radius: 8px; }
+.playlist-choice:hover, .playlist-choice:focus-visible { background: #ffffff12; }
+.playlist-choice span { overflow-wrap: anywhere; min-width: 0; }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Icon from './Icon.jsx';
 import { usePlayer } from '../player/PlayerContext.jsx';
 import { useLibrary } from '../state/LibraryContext.jsx';
@@ -54,38 +55,59 @@ export function FavButton({ id, className = '', size = 20 }) {
   );
 }
 
-export function AddToPlaylist({ itemId, up = false }) {
+export function AddToPlaylist({ itemId }) {
   const lib = useLibrary();
   const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  const menuId = useId();
+  const trigger = useRef(null);
+  const dialog = useRef(null);
+  const titleId = useId();
   useEffect(() => {
-    if (!open) return undefined;
-    const onDoc = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
-    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); ref.current?.querySelector('button')?.focus(); } };
-    document.addEventListener('pointerdown', onDoc);
+    if (!open) return;
+    const element = dialog.current;
+    element.showModal();
+    const onKey = event => {
+      // The expanded player's document handler must not close the player.
+      if (event.key === 'Escape') event.stopPropagation();
+    };
     document.addEventListener('keydown', onKey, true);
-    ref.current?.querySelector('[role=menuitem]')?.focus();
-    return () => { document.removeEventListener('pointerdown', onDoc); document.removeEventListener('keydown', onKey, true); };
+    return () => {
+      document.removeEventListener('keydown', onKey, true);
+      element.close();
+      trigger.current?.focus({ preventScroll: true });
+    };
   }, [open]);
-  const add = (pid) => { lib.addToPlaylist(pid, itemId); setOpen(false); };
-  return (
-    <div className="atp" ref={ref}>
-      <button className="icon-btn" title="Add to playlist" disabled={lib.libraryLoading} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
-        aria-label="Add to playlist" onClick={() => setOpen((o) => !o)}><Icon name="plus" /></button>
-      {open && (
-        <div className={`menu ${up ? 'menu-up' : ''}`} role="menu" id={menuId} aria-label="Add to playlist">
-          <p className="menu-title">Add to playlist</p>
-          {lib.playlists.map((p) => (
-            <button key={p.id} role="menuitem" onClick={() => add(p.id)}>
-              <span>{p.title}</span>{p.itemIds.includes(itemId) && <Icon name="check" size={16} />}
+  const add = pid => {
+    lib.addToPlaylist(pid, itemId);
+    setOpen(false);
+  };
+  return <>
+    <div className="atp">
+      <button ref={trigger} className="icon-btn" title="Add to playlist" disabled={lib.libraryLoading}
+        aria-haspopup="dialog" aria-expanded={open} aria-label="Add to playlist"
+        onClick={() => setOpen(true)}><Icon name="plus" /></button>
+    </div>
+    {open && createPortal(
+      <dialog ref={dialog} className="playlist-dialog" aria-labelledby={titleId}
+        onClose={() => setOpen(false)} onCancel={() => setOpen(false)}
+        onClick={event => { if (event.target === dialog.current) setOpen(false); }}>
+        <div className="playlist-dialog-body">
+          <header>
+            <h2 id={titleId}>Add to playlist</h2>
+            <button className="icon-btn" aria-label="Close playlist picker" onClick={() => setOpen(false)}>×</button>
+          </header>
+          {!lib.playlists.length && <p className="muted">Create your first playlist for this recording.</p>}
+          {lib.playlists.map(playlist => (
+            <button key={playlist.id} className="playlist-choice" disabled={lib.libraryLoading}
+              onClick={() => add(playlist.id)}>
+              <span>{playlist.title}</span>
+              {playlist.itemIds.includes(itemId) && <Icon name="check" size={18} />}
             </button>
           ))}
-          <button role="menuitem" className="menu-new" onClick={() => add(lib.createPlaylist())}><Icon name="plus" size={16} /> New playlist</button>
+          <button className="btn btn-primary" disabled={lib.libraryLoading}
+            onClick={() => add(lib.createPlaylist())}><Icon name="plus" size={18} /> New playlist</button>
         </div>
-      )}
-    </div>
-  );
+      </dialog>, document.body)}
+  </>;
 }
 
 export function MediaCard({ item, context, progress, subtitle }) {
