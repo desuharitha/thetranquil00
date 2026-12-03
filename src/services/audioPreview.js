@@ -10,8 +10,8 @@ export function enableAudioPreview({ batch = false } = {}) {
   let loading;
   const listMedia = () => loading ??= fetch(new URL('tracks.json', directory)).then(async response => {
     if (!response.ok) throw new Error('The audio catalog is unavailable.');
-    return (await response.json()).map(({ id, title, artist = 'The_Tranquil', file, playbackUrl }) => ({
-      id, title, artist, folderId, mediaType: 'audio', duration: 0,
+    return (await response.json()).map(({ id, title, artist = 'The_Tranquil', album, language, categories = [], file, playbackUrl }) => ({
+      id, title, artist, album, language, categories, folderId, mediaType: 'audio', duration: 0,
       artworkUrl: null, sourceId: id, playbackUrl: playbackUrl ?? new URL(file || id + '.m4a', directory).href,
     }));
   });

@@ -31,6 +31,9 @@ export function LibraryProvider({ children }) {
     toggleFavorite,
     pushRecent,
     createPlaylist,
+    setTrackCategories: (id, categories) => setS(value => ({
+      ...value, trackCategories: { ...value.trackCategories, [id]: categories },
+    })),
     renamePlaylist: (pid, title) => updatePlaylist(pid, (p) => ({ ...p, title })),
     deletePlaylist: (pid) => setS((x) => ({ ...x, playlists: x.playlists.filter((p) => p.id !== pid) })),
     addToPlaylist: (pid, mid) => updatePlaylist(pid, (p) => (p.itemIds.includes(mid) ? p : { ...p, itemIds: [...p.itemIds, mid] })),

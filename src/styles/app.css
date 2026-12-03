@@ -571,3 +571,10 @@ ol { list-style: none; margin: 0; padding: 0; }
 .playlist-choice { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 10px; text-align: left; border-radius: 8px; }
 .playlist-choice:hover, .playlist-choice:focus-visible { background: #ffffff12; }
 .playlist-choice span { overflow-wrap: anywhere; min-width: 0; }
+.library-filters { max-width: 100%; flex-wrap: wrap; border-radius: 18px; }
+.category-editor { border-top: 1px solid var(--line); padding-top: 12px; }
+.category-editor fieldset { display: grid; gap: 12px; border: 0; padding: 0; min-width: 0; }
+.category-editor legend { font-weight: 700; margin-bottom: 12px; }
+.category-options { display: flex; flex-wrap: wrap; gap: 10px 16px; }
+.category-options label { display: flex; align-items: center; min-height: 40px; gap: 6px; }
+.category-editor input[type=text] { display: block; width: 100%; padding: 10px; margin-top: 8px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }

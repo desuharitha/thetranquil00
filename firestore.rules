@@ -1,13 +1,32 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isOwner() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email in get(/databases/$(database)/documents/settings/owners).data.emails;
+    }
+    match /settings/owners {
+      allow get: if isOwner();
+      allow list, write: if false;
+    }
+    match /catalog/metadata {
+      allow read: if true;
+      allow create, update: if isOwner()
+        && request.resource.data.keys().hasOnly(['recordings'])
+        && request.resource.data.recordings is map;
+      allow delete: if false;
+    }
     match /users/{userId}/library/main {
       allow read, delete: if request.auth != null && request.auth.uid == userId;
       allow create, update: if request.auth != null && request.auth.uid == userId
         && request.resource.data.keys().hasOnly(['library', 'revision'])
         && request.resource.data.revision is int
         && request.resource.data.library is map
-        && request.resource.data.library.keys().hasOnly(['favorites', 'recent', 'playlists'])
+        && request.resource.data.library.keys().hasOnly(['favorites', 'recent', 'playlists', 'trackCategories'])
+        && (!('trackCategories' in request.resource.data.library)
+          || request.resource.data.library.trackCategories is map)
         && request.resource.data.library.favorites is list
         && request.resource.data.library.recent is list
         && request.resource.data.library.recent.size() <= 50

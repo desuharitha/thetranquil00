@@ -1,0 +1,35 @@
+export const LANGUAGES = ['Telugu', 'Hindi', 'Tamil', 'Kannada', 'Malayalam', 'English'];
+export const CATEGORY_OPTIONS = [...LANGUAGES, 'Solo', 'Duet', 'Mashups'];
+
+export function normalizeCategories(values) {
+  const labels = new Map();
+  for (const value of values) {
+    const trimmed = value.trim().slice(0, 40);
+    if (!trimmed) continue;
+    const canonical = CATEGORY_OPTIONS.find(option => option.toLowerCase() === trimmed.toLowerCase()) ?? trimmed;
+    labels.set(canonical.toLowerCase(), canonical);
+  }
+  return [...labels.values()].slice(0, 24);
+}
+
+export function groupRecordings(media, kind) {
+  const groups = new Map();
+  for (const track of media) {
+    let labels;
+    if (kind === 'album') labels = [track.album?.trim() || 'Unknown album'];
+    else if (kind === 'language') {
+      labels = normalizeCategories(track.categories ?? []).filter(label => LANGUAGES.includes(label));
+      if (!labels.length) labels = [track.language || 'Unclassified'];
+    }
+    else {
+      labels = normalizeCategories(track.categories ?? []);
+      if (!labels.length) labels = ['Unclassified'];
+    }
+    for (const label of new Set(labels)) {
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label).push(track);
+    }
+  }
+  return [...groups].map(([title, items]) => ({ title, items }))
+    .sort((a, b) => a.title.localeCompare(b.title));
+}

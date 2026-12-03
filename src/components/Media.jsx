@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import Icon from './Icon.jsx';
 import { usePlayer } from '../player/PlayerContext.jsx';
 import { useLibrary } from '../state/LibraryContext.jsx';
+import { CATEGORY_OPTIONS, normalizeCategories } from '../services/libraryGroups.js';
+import { useCatalog } from '../state/CatalogContext.jsx';
 
 export const fmt = (s = 0) => {
   s = Math.max(0, Math.floor(s));
@@ -55,8 +57,61 @@ export function FavButton({ id, className = '', size = 20 }) {
   );
 }
 
-export function AddToPlaylist({ itemId }) {
+function CategoryEditor({ itemId, onSaved }) {
   const lib = useLibrary();
+  const [selected, setSelected] = useState(lib.trackCategories?.[itemId] ?? []);
+  const [custom, setCustom] = useState('');
+  const options = normalizeCategories([...CATEGORY_OPTIONS, ...selected]);
+  return <form className="category-editor" onSubmit={event => {
+    event.preventDefault();
+    lib.setTrackCategories(itemId, normalizeCategories([...selected, ...custom.split(',')]).slice(0, 12));
+    onSaved();
+  }}>
+    <fieldset disabled={lib.libraryLoading}>
+      <legend>Your private tags</legend>
+      <div className="category-options">
+        {options.map(label => <label key={label}>
+          <input type="checkbox" checked={selected.includes(label)} onChange={event => {
+            setSelected(current => event.target.checked ? [...current, label] : current.filter(value => value !== label));
+          }} /> {label}
+        </label>)}
+      </div>
+      <label>Custom categories, separated by commas
+        <input type="text" value={custom} maxLength={240} onChange={event => setCustom(event.target.value)} />
+      </label>
+      <button className="btn btn-ghost" type="submit">Save personal tags</button>
+    </fieldset>
+  </form>;
+}
+
+function MasterEditor({ itemId, album, categories, onSaved }) {
+  const catalog = useCatalog();
+  const master = catalog.metadata[itemId];
+  const [title, setTitle] = useState(master?.album ?? album ?? '');
+  const [labels, setLabels] = useState((master?.categories ?? categories).join(', '));
+  const [error, setError] = useState('');
+  return <form className="category-editor" onSubmit={async event => {
+    event.preventDefault();
+    try {
+      await catalog.saveRecording(itemId, { album: title.trim(), categories: normalizeCategories(labels.split(',')).slice(0, 12) });
+      onSaved();
+    } catch { setError('Shared categories could not be saved. Check owner access and try again.'); }
+  }}>
+    <fieldset disabled={catalog.saving}>
+      <legend>Shared metadata · Owner</legend>
+      <label>Album<input type="text" value={title} maxLength={100} onChange={event => setTitle(event.target.value)} /></label>
+      <label>Shared categories, separated by commas
+        <input type="text" value={labels} maxLength={480} onChange={event => setLabels(event.target.value)} />
+      </label>
+      <button className="btn btn-ghost" type="submit">{catalog.saving ? 'Saving…' : 'Save shared metadata'}</button>
+      {error && <p role="alert">{error}</p>}
+    </fieldset>
+  </form>;
+}
+
+export function AddToPlaylist({ itemId, categories = [], masterCategories = categories, album }) {
+  const lib = useLibrary();
+  const catalog = useCatalog();
   const [open, setOpen] = useState(false);
   const trigger = useRef(null);
   const dialog = useRef(null);
@@ -105,6 +160,9 @@ export function AddToPlaylist({ itemId }) {
           ))}
           <button className="btn btn-primary" disabled={lib.libraryLoading}
             onClick={() => add(lib.createPlaylist())}><Icon name="plus" size={18} /> New playlist</button>
+          {masterCategories.length > 0 && <p className="muted">Shared categories · {masterCategories.join(', ')}</p>}
+          <CategoryEditor itemId={itemId} onSaved={() => setOpen(false)} />
+          {catalog.isOwner && <MasterEditor itemId={itemId} album={album} categories={masterCategories} onSaved={() => setOpen(false)} />}
         </div>
       </dialog>, document.body)}
   </>;
@@ -201,7 +259,7 @@ export function TrackList({ items, context, folderName, onRemove }) {
               <span className="tl-dur">{hasDuration(t.duration) ? fmt(t.duration) : ''}</span>
               {onRemove
                 ? <button className="icon-btn" onClick={() => onRemove(t.id)} aria-label={`Remove ${t.title} from playlist`}><Icon name="trash" size={18} /></button>
-                : <AddToPlaylist itemId={t.id} />}
+                : <AddToPlaylist itemId={t.id} categories={t.categories} masterCategories={t.masterCategories} album={t.album} />}
             </li>
           );
         })}

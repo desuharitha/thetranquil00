@@ -9,10 +9,13 @@ import { PlayerProvider, usePlayer } from './player/PlayerContext.jsx';
 import { LibraryProvider, useLibrary } from './state/LibraryContext.jsx';
 import { getMediaService } from './services/mediaService.js';
 import { AccountProvider, useAccount } from './state/AccountContext.jsx';
+import { LibraryGroups } from './screens/LibraryGroups.jsx';
+import { CatalogProvider, useCatalog } from './state/CatalogContext.jsx';
+import { normalizeCategories } from './services/libraryGroups.js';
 
 /* Hash routing keeps GitHub Pages happy under /thetranquil00/ with no server rewrites.
    Format: #/name[/arg][?q=..&type=..] */
-const ROUTES = ['home', 'library', 'videos', 'favorites', 'playlists', 'playlist'];
+const ROUTES = ['home', 'library', 'videos', 'favorites', 'playlists', 'playlist', 'album', 'language', 'category'];
 const parse = () => {
   const [path, qs = ''] = location.hash.replace(/^#\/?/, '').split('?');
   const [name, arg] = path.split('/');
@@ -24,7 +27,7 @@ const toHash = ({ name, arg, q, type }) => {
 };
 const NAV = [
   { key: 'home', label: 'Home', icon: 'home' },
-  { key: 'library', label: 'Library', icon: 'library' },
+  { key: 'library', label: 'Library', icon: 'library', match: ['library', 'album', 'language', 'category'] },
   { key: 'videos', label: 'Videos', icon: 'video' },
   { key: 'favorites', label: 'Favorites', icon: 'heart' },
   { key: 'playlists', label: 'Playlists', icon: 'playlist', match: ['playlists', 'playlist'] },
@@ -43,6 +46,7 @@ function Logo() {
 function AccountControls() {
   const account = useAccount();
   const library = useLibrary();
+  const catalog = useCatalog();
   return <div className="account-controls">
     {account.configured && <button className="btn btn-ghost" disabled={account.loading || account.busy || library.pendingChanges}
       onClick={account.changeAccount}>
@@ -53,6 +57,7 @@ function AccountControls() {
       library.syncing ? 'Saving…' : account.user ? 'Personal library' : 'Saved on this browser'}</span>
     {(account.error || library.syncError) && <p role="alert" className="error">{account.error || library.syncError}</p>}
     {library.syncError && <button className="btn btn-ghost" onClick={library.retrySync}>Retry sync</button>}
+    {catalog.isOwner && catalog.error && <p className="error" role="alert">{catalog.error}</p>}
   </div>;
 }
 
@@ -62,6 +67,7 @@ function Shell() {
   const [error, setError] = useState('');
   const mainRef = useRef(null);
   const lib = useLibrary();
+  const catalog = useCatalog();
   const { current } = usePlayer();
 
   const navigate = useCallback((r, { replace = false } = {}) => {
@@ -88,9 +94,19 @@ function Shell() {
 
   useEffect(() => { if (current) lib.pushRecent(current.id); }, [current?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const data = useMemo(() => base && { ...base, playlists: [...base.playlists, ...lib.playlists] }, [base, lib.playlists]);
+  const data = useMemo(() => {
+    if (!base) return null;
+    const media = base.media.map(track => {
+      const master = catalog.metadata[track.id] ?? {};
+      const masterCategories = master.categories ?? track.categories ?? [];
+      return { ...track, album: master.album ?? track.album, masterCategories,
+        categories: normalizeCategories([...masterCategories, ...(lib.trackCategories?.[track.id] ?? [])]) };
+    });
+    return { ...base, media, byId: Object.fromEntries(media.map(track => [track.id, track])),
+      playlists: [...base.playlists, ...lib.playlists] };
+  }, [base, lib.playlists, lib.trackCategories, catalog.metadata]);
   const isOn = (n) => (n.match ?? [n.key]).includes(route.name);
-  const onSearch = (v) => (BROWSE.includes(route.name)
+  const onSearch = (v) => (BROWSE.includes(route.name) || ['album', 'language', 'category'].includes(route.name)
     ? navigate({ ...route, q: v || undefined }, { replace: true })
     : navigate({ name: 'library', q: v || undefined }));
   const openMobileSearch = () => {
@@ -138,7 +154,7 @@ function Shell() {
           <form className="search top-search" role="search" onSubmit={(e) => e.preventDefault()}>
             <Icon name="search" size={18} />
             <label htmlFor="top-search" className="sr-only">Search all recordings</label>
-            <input id="top-search" type="search" placeholder="What do you want to hear?" value={BROWSE.includes(route.name) ? route.q ?? '' : ''}
+            <input id="top-search" type="search" placeholder="What do you want to hear?" value={BROWSE.includes(route.name) || ['album', 'language', 'category'].includes(route.name) ? route.q ?? '' : ''}
               onChange={(e) => onSearch(e.target.value)} autoComplete="off" />
           </form>
           <button className="icon-btn mobile-only" onClick={openMobileSearch} aria-label="Search"><Icon name="search" size={22} /></button>
@@ -152,6 +168,7 @@ function Shell() {
           {data && BROWSE.includes(route.name) && <Browse data={data} route={route} navigate={navigate} mode={route.name} />}
           {data && route.name === 'playlists' && <PlaylistsIndex data={data} navigate={navigate} />}
           {data && route.name === 'playlist' && <PlaylistScreen data={data} id={route.arg} navigate={navigate} />}
+          {data && ['album', 'language', 'category'].includes(route.name) && <LibraryGroups data={data} kind={route.name} route={route} />}
         </div>
       </main>
 
@@ -170,5 +187,5 @@ function Shell() {
 }
 
 export default function App() {
-  return <AccountProvider><LibraryProvider><PlayerProvider><Shell /></PlayerProvider></LibraryProvider></AccountProvider>;
+  return <AccountProvider><CatalogProvider><LibraryProvider><PlayerProvider><Shell /></PlayerProvider></LibraryProvider></CatalogProvider></AccountProvider>;
 }
