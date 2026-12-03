@@ -1,7 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { groupRecordings, normalizeCategories } from '../src/services/libraryGroups.js';
+import { groupRecordings, normalizeCategories, resolveTrackTags } from '../src/services/libraryGroups.js';
+
+test('master defaults support private removal, empty overrides and legacy additions', () => {
+  const master = ['Telugu', 'Solo'];
+  assert.deepEqual(resolveTrackTags(master), master);
+  assert.deepEqual(resolveTrackTags(master, { tags: ['Practice'] }), ['Practice']);
+  assert.deepEqual(resolveTrackTags(master, { tags: [] }), []);
+  assert.deepEqual(resolveTrackTags(master, ['Practice']), ['Telugu', 'Solo', 'Practice']);
+  assert.deepEqual(master, ['Telugu', 'Solo']);
+});
 
 test('one recording can belong to multiple categories and a language', () => {
   const tracks = [{ id: 'a', album: 'Tranquil00', categories: ['Telugu', 'Solo', 'Solo'] }];

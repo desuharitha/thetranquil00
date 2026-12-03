@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import Icon from './Icon.jsx';
 import { usePlayer } from '../player/PlayerContext.jsx';
 import { useLibrary } from '../state/LibraryContext.jsx';
-import { CATEGORY_OPTIONS, normalizeCategories } from '../services/libraryGroups.js';
+import { CATEGORY_OPTIONS, normalizeCategories, resolveTrackTags } from '../services/libraryGroups.js';
 import { useCatalog } from '../state/CatalogContext.jsx';
 
 export const fmt = (s = 0) => {
@@ -57,9 +57,9 @@ export function FavButton({ id, className = '', size = 20 }) {
   );
 }
 
-function CategoryEditor({ itemId, onSaved }) {
+function CategoryEditor({ itemId, masterTags, onSaved }) {
   const lib = useLibrary();
-  const [selected, setSelected] = useState(lib.trackCategories?.[itemId] ?? []);
+  const [selected, setSelected] = useState(() => resolveTrackTags(masterTags, lib.trackCategories?.[itemId]));
   const [custom, setCustom] = useState('');
   const options = normalizeCategories([...CATEGORY_OPTIONS, ...selected]);
   return <form className="category-editor" onSubmit={event => {
@@ -68,7 +68,8 @@ function CategoryEditor({ itemId, onSaved }) {
     onSaved();
   }}>
     <fieldset disabled={lib.libraryLoading}>
-      <legend>Your private tags</legend>
+      <legend>Your tags</legend>
+      <p className="muted">Start with the master defaults. Your edits are private to your library.</p>
       <div className="category-options">
         {options.map(label => <label key={label}>
           <input type="checkbox" checked={selected.includes(label)} onChange={event => {
@@ -80,6 +81,10 @@ function CategoryEditor({ itemId, onSaved }) {
         <input type="text" value={custom} maxLength={240} onChange={event => setCustom(event.target.value)} />
       </label>
       <button className="btn btn-ghost" type="submit">Save personal tags</button>
+      <button className="btn btn-ghost" type="button" onClick={() => {
+        lib.resetTrackCategories(itemId);
+        onSaved();
+      }}>Use master defaults</button>
     </fieldset>
   </form>;
 }
@@ -165,7 +170,7 @@ export function AddToPlaylist({ itemId, categories = [], masterCategories = cate
           ))}
           <button className="btn btn-primary" disabled={lib.libraryLoading}
             onClick={() => add(lib.createPlaylist())}><Icon name="plus" size={18} /> New playlist</button>
-          <CategoryEditor itemId={itemId} onSaved={() => setOpen(false)} />
+          <CategoryEditor itemId={itemId} masterTags={sharedTags} onSaved={() => setOpen(false)} />
         </div>
       </dialog>, document.body)}
   </>;

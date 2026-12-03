@@ -12,6 +12,13 @@ export function normalizeCategories(values) {
   return [...labels.values()].slice(0, 24);
 }
 
+export function resolveTrackTags(masterTags, personal) {
+  if (personal && !Array.isArray(personal) && Array.isArray(personal.tags)) {
+    return normalizeCategories(personal.tags);
+  }
+  return normalizeCategories([...masterTags, ...(personal ?? [])]);
+}
+
 export function groupRecordings(media, kind) {
   const groups = new Map();
   for (const track of media) {

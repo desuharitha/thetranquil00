@@ -11,7 +11,7 @@ import { getMediaService } from './services/mediaService.js';
 import { AccountProvider, useAccount } from './state/AccountContext.jsx';
 import { LibraryGroups } from './screens/LibraryGroups.jsx';
 import { CatalogProvider, useCatalog } from './state/CatalogContext.jsx';
-import { normalizeCategories } from './services/libraryGroups.js';
+import { resolveTrackTags } from './services/libraryGroups.js';
 
 /* Hash routing keeps GitHub Pages happy under /thetranquil00/ with no server rewrites.
    Format: #/name[/arg][?q=..&type=..] */
@@ -100,7 +100,7 @@ function Shell() {
       const master = catalog.metadata[track.id] ?? {};
       const masterCategories = master.categories ?? track.categories ?? [];
       return { ...track, album: master.album ?? track.album, masterCategories,
-        categories: normalizeCategories([...masterCategories, ...(lib.trackCategories?.[track.id] ?? [])]) };
+        categories: resolveTrackTags(masterCategories, lib.trackCategories?.[track.id]) };
     });
     return { ...base, media, byId: Object.fromEntries(media.map(track => [track.id, track])),
       playlists: [...base.playlists, ...lib.playlists] };
