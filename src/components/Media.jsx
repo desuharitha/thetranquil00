@@ -95,27 +95,29 @@ function MasterEditor({ itemId, album, categories, onSaved }) {
     try {
       await catalog.saveRecording(itemId, { album: title.trim(), categories: normalizeCategories(labels.split(',')).slice(0, 12) });
       onSaved();
-    } catch { setError('Shared categories could not be saved. Check owner access and try again.'); }
+    } catch { setError('Master tags could not be saved. Check owner access and try again.'); }
   }}>
     <fieldset disabled={catalog.saving}>
-      <legend>Shared metadata · Owner</legend>
+      <legend>Master tags · Owner</legend>
+      <p className="muted">These tags apply to this recording and are visible to everyone.</p>
       <label>Album<input type="text" value={title} maxLength={100} onChange={event => setTitle(event.target.value)} /></label>
-      <label>Shared categories, separated by commas
+      <label>Master tags, separated by commas
         <input type="text" value={labels} maxLength={480} onChange={event => setLabels(event.target.value)} />
       </label>
-      <button className="btn btn-ghost" type="submit">{catalog.saving ? 'Saving…' : 'Save shared metadata'}</button>
+      <button className="btn btn-ghost" type="submit">{catalog.saving ? 'Saving…' : 'Save master tags'}</button>
       {error && <p role="alert">{error}</p>}
     </fieldset>
   </form>;
 }
 
-export function AddToPlaylist({ itemId, categories = [], masterCategories = categories, album }) {
+export function AddToPlaylist({ itemId, categories = [], masterCategories = categories, album, trackTitle }) {
   const lib = useLibrary();
   const catalog = useCatalog();
   const [open, setOpen] = useState(false);
   const trigger = useRef(null);
   const dialog = useRef(null);
   const titleId = useId();
+  const sharedTags = catalog.metadata[itemId]?.categories ?? masterCategories;
   useEffect(() => {
     if (!open) return;
     const element = dialog.current;
@@ -150,6 +152,9 @@ export function AddToPlaylist({ itemId, categories = [], masterCategories = cate
             <h2 id={titleId}>Add to playlist</h2>
             <button className="icon-btn" aria-label="Close playlist picker" onClick={() => setOpen(false)}>×</button>
           </header>
+          {trackTitle && <p><strong>{trackTitle}</strong></p>}
+          <p className="muted">Master tags · {sharedTags.length ? sharedTags.join(', ') : 'No master tags yet'}</p>
+          {catalog.isOwner && <MasterEditor itemId={itemId} album={album} categories={sharedTags} onSaved={() => setOpen(false)} />}
           {!lib.playlists.length && <p className="muted">Create your first playlist for this recording.</p>}
           {lib.playlists.map(playlist => (
             <button key={playlist.id} className="playlist-choice" disabled={lib.libraryLoading}
@@ -160,9 +165,7 @@ export function AddToPlaylist({ itemId, categories = [], masterCategories = cate
           ))}
           <button className="btn btn-primary" disabled={lib.libraryLoading}
             onClick={() => add(lib.createPlaylist())}><Icon name="plus" size={18} /> New playlist</button>
-          {masterCategories.length > 0 && <p className="muted">Shared categories · {masterCategories.join(', ')}</p>}
           <CategoryEditor itemId={itemId} onSaved={() => setOpen(false)} />
-          {catalog.isOwner && <MasterEditor itemId={itemId} album={album} categories={masterCategories} onSaved={() => setOpen(false)} />}
         </div>
       </dialog>, document.body)}
   </>;
@@ -259,7 +262,7 @@ export function TrackList({ items, context, folderName, onRemove }) {
               <span className="tl-dur">{hasDuration(t.duration) ? fmt(t.duration) : ''}</span>
               {onRemove
                 ? <button className="icon-btn" onClick={() => onRemove(t.id)} aria-label={`Remove ${t.title} from playlist`}><Icon name="trash" size={18} /></button>
-                : <AddToPlaylist itemId={t.id} categories={t.categories} masterCategories={t.masterCategories} album={t.album} />}
+                : <AddToPlaylist itemId={t.id} categories={t.categories} masterCategories={t.masterCategories} album={t.album} trackTitle={t.title} />}
             </li>
           );
         })}

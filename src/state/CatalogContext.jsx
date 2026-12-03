@@ -34,7 +34,8 @@ export function CatalogProvider({ children }) {
       const ref = doc(db, 'catalog', 'metadata');
       await runTransaction(db, async transaction => {
         const snapshot = await transaction.get(ref);
-        transaction.set(ref, { recordings: { ...snapshot.data()?.recordings, [id]: value } });
+        const recordings = snapshot.data()?.recordings ?? {};
+        transaction.set(ref, { recordings: { ...recordings, [id]: { ...recordings[id], ...value } } });
       });
     } catch (failure) {
       setError(accountError(failure));
