@@ -5,6 +5,7 @@ import { usePlayer } from '../player/PlayerContext.jsx';
 import { useLibrary } from '../state/LibraryContext.jsx';
 import { CATEGORY_OPTIONS, normalizeCategories, resolveTrackTags } from '../services/libraryGroups.js';
 import { useCatalog } from '../state/CatalogContext.jsx';
+import { PlayTotal } from '../state/PlayCountsContext.jsx';
 
 export const fmt = (s = 0) => {
   s = Math.max(0, Math.floor(s));
@@ -191,6 +192,7 @@ export function MediaCard({ item, context, progress, subtitle }) {
         </div>
         <h3 className="card-title">{item.title}</h3>
         <p className="card-sub">{subtitle ?? `${item.mediaType === 'video' ? 'Video' : 'Audio'} · ${item.artist}`}</p>
+        <PlayTotal id={item.id} />
       </button>
       <FavButton id={item.id} className="card-fav" size={18} />
     </article>
@@ -259,7 +261,7 @@ export function TrackList({ items, context, folderName, onRemove }) {
                   <span className="tl-hover"><Icon name={cur && playing ? 'pause' : 'play'} size={14} /></span>
                 </span>
                 <Artwork item={t} size="sm" />
-                <span className="track-meta"><strong>{t.title}</strong><small>{t.mediaType === 'video' ? 'Video' : 'Audio'} · {t.artist}</small></span>
+                <span className="track-meta"><strong>{t.title}</strong><small>{t.mediaType === 'video' ? 'Video' : 'Audio'} · {t.artist} <PlayTotal id={t.id} /></small></span>
                 {folderName && <span className="tl-col">{folderName(t.folderId)}</span>}
                 <span className="tl-date">{fmtDate(t.addedAt)}</span>
               </button>

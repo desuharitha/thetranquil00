@@ -12,6 +12,7 @@ import { AccountProvider, useAccount } from './state/AccountContext.jsx';
 import { LibraryGroups } from './screens/LibraryGroups.jsx';
 import { CatalogProvider, useCatalog } from './state/CatalogContext.jsx';
 import { resolveTrackTags } from './services/libraryGroups.js';
+import { PlayCountsProvider, usePlayCounts } from './state/PlayCountsContext.jsx';
 
 /* Hash routing keeps GitHub Pages happy under /thetranquil00/ with no server rewrites.
    Format: #/name[/arg][?q=..&type=..] */
@@ -47,6 +48,7 @@ function AccountControls() {
   const account = useAccount();
   const library = useLibrary();
   const catalog = useCatalog();
+  const plays = usePlayCounts();
   return <div className="account-controls">
     {account.configured && <button className="btn btn-ghost" disabled={account.loading || account.busy || library.pendingChanges}
       onClick={account.changeAccount}>
@@ -58,6 +60,9 @@ function AccountControls() {
     {(account.error || library.syncError) && <p role="alert" className="error">{account.error || library.syncError}</p>}
     {library.syncError && <button className="btn btn-ghost" onClick={library.retrySync}>Retry sync</button>}
     {catalog.isOwner && catalog.error && <p className="error" role="alert">{catalog.error}</p>}
+    {plays.error && <p className="error" role="alert">{plays.error}
+      {plays.canRetry && <button className="btn btn-ghost" onClick={plays.retry}>Retry count</button>}
+    </p>}
   </div>;
 }
 
@@ -187,5 +192,5 @@ function Shell() {
 }
 
 export default function App() {
-  return <AccountProvider><CatalogProvider><LibraryProvider><PlayerProvider><Shell /></PlayerProvider></LibraryProvider></CatalogProvider></AccountProvider>;
+  return <AccountProvider><CatalogProvider><LibraryProvider><PlayCountsProvider><PlayerProvider><Shell /></PlayerProvider></PlayCountsProvider></LibraryProvider></CatalogProvider></AccountProvider>;
 }

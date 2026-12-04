@@ -3,6 +3,7 @@ import Icon from './Icon.jsx';
 import tranquilLogo from '../assets/tranquil-logo.jpeg';
 import { AddToPlaylist, Artwork, FavButton, SeekBar, fmt, hueFor } from './Media.jsx';
 import { usePlayer } from '../player/PlayerContext.jsx';
+import { PlayTotal } from '../state/PlayCountsContext.jsx';
 
 /* Both players below are pure views over the single PlayerContext engine. */
 
@@ -171,7 +172,7 @@ export function ExpandedPlayer() {
           )}
           <div className="stage-controls">
             <div className="stage-meta">
-              <div><h2>{c.title}</h2><p>{c.artist}</p></div>
+              <div><h2>{c.title}</h2><p>{c.artist} <PlayTotal id={c.id} /></p></div>
               <div className="stage-meta-actions">
                 {isVideo && <button className="icon-btn" onClick={openVideoFullscreen} aria-label="Enter video fullscreen" title="Fullscreen"><Icon name="expand" size={24} /></button>}
                 <AddToPlaylist itemId={c.id} categories={c.categories} masterCategories={c.masterCategories} album={c.album} trackTitle={c.title} up /><FavButton id={c.id} size={24} /></div>

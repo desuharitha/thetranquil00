@@ -1,9 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { getMediaService } from '../services/mediaService.js';
+import { usePlayCounts } from '../state/PlayCountsContext.jsx';
+import { createListenTracker } from './listenTracker.js';
 
 const PlayerContext = createContext(null);
 
 export function PlayerProvider({ children }) {
+  const { recordPlay } = usePlayCounts();
+  const countPlay = useRef(recordPlay);
+  countPlay.current = recordPlay;
+  const listenTracker = useRef(null);
   const [queue, setQueue] = useState([]);
   const [index, setIndex] = useState(-1);
   const [playing, setPlaying] = useState(false);
@@ -75,7 +81,11 @@ export function PlayerProvider({ children }) {
   const next = useCallback((auto = false) => {
     const { queue: q, index: i, shuffle: sh, repeat: rp } = state.current;
     if (!q.length) return;
-    if (auto && rp === 'one') { media.currentTime = 0; attempt(); return; }
+    if (auto && rp === 'one') {
+      const eventId = crypto.randomUUID();
+      listenTracker.current = createListenTracker(() => countPlay.current(q[i].id, eventId));
+      media.currentTime = 0; attempt(); return;
+    }
     let n = sh && q.length > 1 ? (i + 1 + Math.floor(Math.random() * (q.length - 1))) % q.length : i + 1;
     if (n >= q.length) {
       if (rp === 'all' || !auto) n = 0;
@@ -101,6 +111,8 @@ export function PlayerProvider({ children }) {
   useEffect(() => {
     let alive = true;
     const id = ++generation.current;
+    const eventId = crypto.randomUUID();
+    listenTracker.current = raw ? createListenTracker(() => countPlay.current(raw.id, eventId)) : null;
     media.pause();
     media.removeAttribute('src');
     media.load();
@@ -129,6 +141,11 @@ export function PlayerProvider({ children }) {
 
   useEffect(() => {
     const updateDuration = () => setDuration(Number.isFinite(media.duration) ? media.duration : 0);
+    let active = false;
+    const measure = (ended = false) => listenTracker.current?.sample({
+      now: performance.now(), position: media.currentTime, duration: media.duration,
+      rate: media.playbackRate, active, seeking: media.seeking, ended,
+    });
     const handlers = {
       loadedmetadata: () => {
         updateDuration();
@@ -136,6 +153,7 @@ export function PlayerProvider({ children }) {
       },
       durationchange: updateDuration,
       timeupdate: () => {
+        measure();
         setPosition(media.currentTime);
         if (navigator.mediaSession?.setPositionState && Number.isFinite(media.duration) && media.duration > 0) {
           try {
@@ -143,13 +161,14 @@ export function PlayerProvider({ children }) {
           } catch { /* Optional browser capability. */ }
         }
       },
-      playing: () => { setPlaying(true); setBuffering(false); },
-      pause: () => setPlaying(false),
-      waiting: () => setBuffering(true),
-      seeking: () => setBuffering(true),
-      seeked: () => setBuffering(false),
+      playing: () => { active = true; measure(); setPlaying(true); setBuffering(false); },
+      pause: () => { measure(); active = false; measure(); setPlaying(false); },
+      waiting: () => { measure(); active = false; measure(); setBuffering(true); },
+      seeking: () => { active = false; measure(); setBuffering(true); },
+      seeked: () => { active = !media.paused && media.readyState >= 3; measure(); setBuffering(false); },
       canplay: () => setBuffering(false),
-      ended: () => next(true),
+      ended: () => { measure(true); active = false; next(true); },
+      ratechange: () => measure(),
       error: () => {
         if (!media.hasAttribute('src')) return;
         wantPlay.current = false;

@@ -7,6 +7,60 @@ service cloud.firestore {
         && request.auth.token.firebase.sign_in_provider == 'google.com'
         && request.auth.token.email in get(/databases/$(database)/documents/settings/owners).data.emails;
     }
+    function signedInListener() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    match /playCounts/{trackId} {
+      allow read: if true;
+      allow create, update: if signedInListener()
+        && request.resource.data.keys().hasOnly(['count', 'eventId', 'updatedAt'])
+        && request.resource.data.count is int
+        && request.resource.data.eventId is string
+        && request.resource.data.eventId.size() == 36
+        && request.resource.data.updatedAt == request.time
+        && ((!exists(/databases/$(database)/documents/playCounts/$(trackId))
+            && request.resource.data.count == 1)
+          || (exists(/databases/$(database)/documents/playCounts/$(trackId))
+            && request.resource.data.count == resource.data.count + 1))
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/playReceipts/$(trackId)).data.eventId
+          == request.resource.data.eventId
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/playReceipts/$(trackId)).data.countedAt
+          == request.time
+        && !exists(/databases/$(database)/documents/users/$(request.auth.uid)/playEvents/$(request.resource.data.eventId))
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/playEvents/$(request.resource.data.eventId)).data.trackId
+          == trackId
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/playEvents/$(request.resource.data.eventId)).data.countedAt
+          == request.time;
+      allow delete: if false;
+    }
+    match /users/{userId}/playReceipts/{trackId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if signedInListener() && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['eventId', 'countedAt'])
+        && request.resource.data.eventId is string
+        && request.resource.data.eventId.size() == 36
+        && request.resource.data.countedAt == request.time
+        && (!exists(/databases/$(database)/documents/users/$(userId)/playReceipts/$(trackId))
+          || (resource.data.eventId != request.resource.data.eventId
+            && resource.data.countedAt + duration.value(30, 's') <= request.time))
+        && getAfter(/databases/$(database)/documents/playCounts/$(trackId)).data.eventId
+          == request.resource.data.eventId
+        && getAfter(/databases/$(database)/documents/playCounts/$(trackId)).data.updatedAt == request.time;
+      allow delete: if false;
+    }
+    match /users/{userId}/playEvents/{eventId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow create: if signedInListener() && request.auth.uid == userId
+        && eventId.size() == 36
+        && request.resource.data.keys().hasOnly(['trackId', 'countedAt'])
+        && request.resource.data.trackId is string
+        && request.resource.data.countedAt == request.time
+        && getAfter(/databases/$(database)/documents/playCounts/$(request.resource.data.trackId)).data.eventId == eventId
+        && getAfter(/databases/$(database)/documents/playCounts/$(request.resource.data.trackId)).data.updatedAt == request.time;
+      allow update, delete: if false;
+    }
     match /settings/owners {
       allow get: if isOwner();
       allow list, write: if false;
