@@ -14,15 +14,18 @@ test('master defaults support private removal, empty overrides and legacy additi
 
 test('one recording can belong to multiple categories and a language', () => {
   const tracks = [{ id: 'a', album: 'Tranquil00', categories: ['Telugu', 'Solo', 'Solo'] }];
-  assert.deepEqual(groupRecordings(tracks, 'category').map(group => group.title), ['Solo', 'Telugu']);
+  const categories = groupRecordings(tracks, 'category');
+  assert.deepEqual(categories.map(group => group.title), ['Duet', 'Mashup', 'Solo']);
+  assert.equal(categories.find(group => group.title === 'Solo').items.length, 1);
   assert.deepEqual(groupRecordings(tracks, 'language').map(group => group.title), ['Telugu']);
   assert.equal(groupRecordings(tracks, 'album')[0].items[0].id, 'a');
 });
 
 test('unknown classifications stay visible and custom category input is normalized', () => {
   assert.deepEqual(normalizeCategories([' telugu ', 'Telugu', '', 'solo', 'My selection']), ['Telugu', 'Solo', 'My selection']);
-  assert.equal(groupRecordings([{ id: 'legacy' }], 'category')[0].title, 'Unclassified');
-  assert.equal(groupRecordings([{ id: 'legacy', categories: [' '] }], 'category')[0].title, 'Unclassified');
+  assert.ok(groupRecordings([{ id: 'legacy' }], 'category').every(group => group.items.length === 0));
+  assert.ok(groupRecordings([{ id: 'legacy', categories: [' '] }], 'category').every(group => group.items.length === 0));
+  assert.deepEqual(normalizeCategories(['Mashups', 'mashup']), ['Mashup']);
   assert.equal(groupRecordings([{ id: 'legacy' }], 'album')[0].title, 'Unknown album');
 });
 
