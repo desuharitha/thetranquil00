@@ -93,7 +93,7 @@ export function Browse({ data, route, navigate, mode }) {
         </label>
         {mode !== 'videos' && (
           <div className="segmented library-filters" role="radiogroup" aria-label="Library filter">
-            {(mode === 'library' ? ['all', 'audio', 'video', 'playlists', 'albums', 'languages', 'categories'] : ['all', 'audio', 'video']).map((t) => (
+            {(mode === 'library' ? ['all', 'audio', 'video', 'playlists', 'albums', 'categories'] : ['all', 'audio', 'video']).map((t) => (
               <button key={t} role="radio" aria-checked={type === t} className={type === t ? 'is-on' : ''} onClick={() => {
                 navigate({ name: route.name, type: t === 'all' ? undefined : t, q: route.q });
               }}>
