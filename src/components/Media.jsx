@@ -106,7 +106,24 @@ function MasterEditor({ itemId, album, categories, onSaved }) {
     <fieldset disabled={catalog.saving}>
       <legend>Master tags · Owner</legend>
       <p className="muted">These tags apply to this recording and are visible to everyone.</p>
-      <label>Album<input type="text" value={title} maxLength={100} onChange={event => setTitle(event.target.value)} /></label>
+      <label>Choose an existing album
+        <select value={catalog.albumNames.includes(title) ? title : ''} onChange={event => {
+          if (event.target.value) setTitle(event.target.value);
+        }}>
+          <option value="">Select an album</option>
+          {catalog.albumNames.map(name => <option key={name} value={name}>{name}</option>)}
+        </select>
+      </label>
+      <label>Album name<input type="text" value={title} maxLength={100} onChange={event => setTitle(event.target.value)} /></label>
+      <label>Add an existing master tag
+        <select value="" onChange={event => {
+          if (event.target.value) setLabels(normalizeCategories([...labels.split(','), event.target.value]).slice(0, 12).join(', '));
+        }}>
+          <option value="">Select a tag</option>
+          {catalog.tagNames.map(tag => <option key={tag} value={tag}
+            disabled={normalizeCategories(labels.split(',')).includes(tag) || normalizeCategories(labels.split(',')).length >= 12}>{tag}</option>)}
+        </select>
+      </label>
       <label>Master tags, separated by commas
         <input type="text" value={labels} maxLength={480} onChange={event => setLabels(event.target.value)} />
       </label>
