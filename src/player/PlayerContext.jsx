@@ -143,7 +143,9 @@ export function PlayerProvider({ children }) {
     const updateDuration = () => setDuration(Number.isFinite(media.duration) ? media.duration : 0);
     let active = false;
     const measure = (ended = false) => listenTracker.current?.sample({
-      now: performance.now(), position: media.currentTime, duration: media.duration,
+      // Mobile monotonic clocks can stop during device sleep while audio advances.
+      // Media progress and seeking checks still bound the listening credit.
+      now: Date.now(), position: media.currentTime, duration: media.duration,
       rate: media.playbackRate, active, seeking: media.seeking, ended,
     });
     const handlers = {
@@ -178,7 +180,12 @@ export function PlayerProvider({ children }) {
       },
     };
     for (const [event, fn] of Object.entries(handlers)) media.addEventListener(event, fn);
-    return () => { for (const [event, fn] of Object.entries(handlers)) media.removeEventListener(event, fn); };
+    const onVisibility = () => measure();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      for (const [event, fn] of Object.entries(handlers)) media.removeEventListener(event, fn);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [media, next, seek]);
 
   useEffect(() => { media.volume = volume; media.muted = muted; }, [media, volume, muted]);

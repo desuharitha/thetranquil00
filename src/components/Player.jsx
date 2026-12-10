@@ -3,7 +3,7 @@ import Icon from './Icon.jsx';
 import tranquilLogo from '../assets/tranquil-logo.jpeg';
 import { AddToPlaylist, Artwork, FavButton, SeekBar, fmt, hueFor } from './Media.jsx';
 import { usePlayer } from '../player/PlayerContext.jsx';
-import { PlayTotal } from '../state/PlayCountsContext.jsx';
+import { PlayTotal, PlayCountNotice } from '../state/PlayCountsContext.jsx';
 
 /* Both players below are pure views over the single PlayerContext engine. */
 
@@ -185,6 +185,7 @@ export function ExpandedPlayer() {
             {isVideo && fullscreenNotice && <p role="status">{fullscreenNotice}</p>}
             {p.buffering && <p role="status">Buffering…</p>}
             {p.error && <p role="alert">{p.error}</p>}
+            <PlayCountNotice />
             <div className={`stage-volume ${isVideo ? "desk-only" : ""}`}><Volume /></div>
           </div>
         </div>

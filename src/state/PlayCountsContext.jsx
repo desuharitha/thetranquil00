@@ -10,6 +10,20 @@ export function PlayCountsProvider({ children }) {
   const [counts, setCounts] = useState(null);
   const [error, setError] = useState('');
   const pending = useRef(new Map());
+  const inFlight = useRef(new Set());
+  const retryRef = useRef(() => {});
+  useEffect(() => {
+    const retryWhenActive = () => {
+      if (document.visibilityState === 'visible') retryRef.current();
+    };
+    const retryOnline = () => retryRef.current();
+    window.addEventListener('online', retryOnline);
+    document.addEventListener('visibilitychange', retryWhenActive);
+    return () => {
+      window.removeEventListener('online', retryOnline);
+      document.removeEventListener('visibilitychange', retryWhenActive);
+    };
+  }, []);
   useEffect(() => {
     if (!db) return;
     return onSnapshot(collection(db, 'playCounts'), snapshot => {
@@ -28,6 +42,8 @@ export function PlayCountsProvider({ children }) {
     const account = auth?.currentUser;
     if (!db || !account || account.isAnonymous) return;
     const key = account.uid + ':' + eventId;
+    if (inFlight.current.has(key)) return;
+    inFlight.current.add(key);
     pending.current.set(key, { uid: account.uid, trackId, eventId });
     try {
       await runTransaction(db, async transaction => {
@@ -48,11 +64,16 @@ export function PlayCountsProvider({ children }) {
         });
       });
       pending.current.delete(key);
-      if (auth.currentUser?.uid === account.uid) setError('');
-    } catch {
+      if (auth.currentUser?.uid === account.uid && !pending.current.size) setError('');
+    } catch (failure) {
       if (auth.currentUser?.uid === account.uid) {
-        setError('A public play count could not be saved. Retry when connected.');
+        const reason = failure.code === 'permission-denied' ? 'Count permission denied; please report this.'
+          : failure.code === 'resource-exhausted' ? 'Play-count service quota reached.'
+            : 'A public play count could not be saved. Retry when connected.';
+        setError(reason);
       }
+    } finally {
+      inFlight.current.delete(key);
     }
   }
   const retry = () => {
@@ -60,12 +81,19 @@ export function PlayCountsProvider({ children }) {
       if (item.uid === auth?.currentUser?.uid) void recordPlay(item.trackId, item.eventId);
     }
   };
+  retryRef.current = retry;
   return <PlayCountsContext.Provider value={{ counts, recordPlay, error, retry, canRetry: pending.current.size > 0 }}>
     {children}
   </PlayCountsContext.Provider>;
 }
 
 export const usePlayCounts = () => useContext(PlayCountsContext);
+
+export function PlayCountNotice() {
+  const { error, canRetry, retry } = usePlayCounts();
+  if (!error) return null;
+  return <small role="status">{error} {canRetry && <button className="btn btn-ghost" onClick={retry}>Retry count</button>}</small>;
+}
 
 export function PlayTotal({ id }) {
   const { counts } = usePlayCounts();
