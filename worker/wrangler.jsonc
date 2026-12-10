@@ -1,0 +1,14 @@
+{
+  "name": "thetranquil00-upload",
+  "main": "upload.mjs",
+  "compatibility_date": "2026-12-09",
+  "workers_dev": true,
+  "r2_buckets": [
+    { "binding": "MEDIA", "bucket_name": "thetranquil00-poc" }
+  ],
+  "vars": {
+    "FIREBASE_PROJECT_ID": "tcave-721983",
+    "R2_PUBLIC_BASE_URL": "https://pub-a65aa3b0984f475a8ce075f240990118.r2.dev",
+    "ALLOWED_ORIGINS": "https://desuharitha.github.io,http://localhost:5173"
+  }
+}

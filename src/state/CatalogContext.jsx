@@ -68,8 +68,11 @@ export function CatalogProvider({ children }) {
       setSaving(false);
     }
   }
+  const addUploadedRecording = recording => setMetadata(current => ({
+    ...current, [recording.id]: recording,
+  }));
   return <CatalogContext.Provider value={{
-    metadata, isOwner, ownerEmails: isOwner ? owners.emails : [], error, saving, saveRecording, ...suggestions,
+    metadata, isOwner, ownerEmails: isOwner ? owners.emails : [], error, saving, saveRecording, addUploadedRecording, ...suggestions,
   }}>{children}</CatalogContext.Provider>;
 }
 

@@ -13,10 +13,11 @@ import { LibraryGroups } from './screens/LibraryGroups.jsx';
 import { CatalogProvider, useCatalog } from './state/CatalogContext.jsx';
 import { resolveTrackTags } from './services/libraryGroups.js';
 import { PlayCountsProvider, usePlayCounts } from './state/PlayCountsContext.jsx';
+import { Upload } from './screens/Upload.jsx';
 
 /* Hash routing keeps GitHub Pages happy under /thetranquil00/ with no server rewrites.
    Format: #/name[/arg][?q=..&type=..] */
-const ROUTES = ['home', 'library', 'videos', 'favorites', 'playlists', 'playlist', 'album', 'language', 'category'];
+const ROUTES = ['home', 'library', 'videos', 'favorites', 'playlists', 'playlist', 'album', 'language', 'category', 'upload'];
 const parse = () => {
   const [path, qs = ''] = location.hash.replace(/^#\/?/, '').split('?');
   const [name, arg] = path.split('/');
@@ -55,6 +56,7 @@ function AccountControls() {
       {account.loading || account.busy ? 'Please wait…' : account.user ? 'Sign out' : 'Sign in with Google'}
     </button>}
     {account.user && <span className="muted">{account.user.displayName || 'Your account'}</span>}
+    {catalog.isOwner && <a className="btn btn-ghost" href="#/upload">Upload a song</a>}
     <span className="muted" role="status">{library.libraryLoading ? 'Loading your library…' :
       library.syncing ? 'Saving…' : account.user ? 'Personal library' : 'Saved on this browser'}</span>
     {(account.error || library.syncError) && <p role="alert" className="error">{account.error || library.syncError}</p>}
@@ -101,7 +103,13 @@ function Shell() {
 
   const data = useMemo(() => {
     if (!base) return null;
-    const media = base.media.map(track => {
+    const records = new Map(base.media.map(track => [track.id, track]));
+    for (const [id, record] of Object.entries(catalog.metadata)) {
+      if (record.uploaded && record.playbackUrl && !records.has(id)) {
+        records.set(id, { ...record, id, sourceId: id, folderId: 'uploads', artworkUrl: null });
+      }
+    }
+    const media = [...records.values()].map(track => {
       const master = catalog.metadata[track.id] ?? {};
       const masterCategories = master.categories ?? track.categories ?? [];
       return { ...track, album: master.album ?? track.album, masterCategories,
@@ -174,6 +182,7 @@ function Shell() {
           {data && route.name === 'playlists' && <PlaylistsIndex data={data} navigate={navigate} />}
           {data && route.name === 'playlist' && <PlaylistScreen data={data} id={route.arg} navigate={navigate} />}
           {data && ['album', 'language', 'category'].includes(route.name) && <LibraryGroups data={data} kind={route.name} route={route} />}
+          {route.name === 'upload' && <Upload />}
         </div>
       </main>
 

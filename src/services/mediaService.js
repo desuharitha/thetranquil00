@@ -58,7 +58,7 @@ export const r2MediaService = {
     const ids = (await samples()).map(t => t.id);
     return { recent: ids, featured: ids, continue: [] };
   },
-  resolveStreamUrl: async item => (await samples()).find(t => t.id === item.id)?.playbackUrl ?? null,
+  resolveStreamUrl: async item => item.playbackUrl ?? (await samples()).find(t => t.id === item.id)?.playbackUrl ?? null,
 };
 let active = r2MediaService;
 
