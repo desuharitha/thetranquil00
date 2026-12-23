@@ -115,7 +115,7 @@ function Shell() {
     const allMedia = [...records.values()].map(track => {
       const master = catalog.metadata[track.id] ?? {};
       const masterCategories = master.categories ?? track.categories ?? [];
-      return { ...track, album: master.album ?? track.album, masterCategories,
+      return { ...track, title: master.title ?? track.title, album: master.album ?? track.album, masterCategories,
         categories: resolveTrackTags(masterCategories, lib.trackCategories?.[track.id]) };
     });
     const media = lifecycle.ready ? allMedia.filter(track => !isArchived(lifecycle.lifecycle, track.id)) : [];

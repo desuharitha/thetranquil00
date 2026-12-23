@@ -71,8 +71,13 @@ export function CatalogProvider({ children }) {
   const addUploadedRecording = recording => setMetadata(current => ({
     ...current, [recording.id]: recording,
   }));
+  async function renameRecording(id, title) {
+    const trimmed = title.trim();
+    if (!trimmed || trimmed.length > 200) throw Error('Enter a song name of 1–200 characters.');
+    await saveRecording(id, { title: trimmed });
+  }
   return <CatalogContext.Provider value={{
-    metadata, isOwner, ownerEmails: isOwner ? owners.emails : [], error, saving, saveRecording, addUploadedRecording, ...suggestions,
+    metadata, isOwner, ownerEmails: isOwner ? owners.emails : [], error, saving, saveRecording, renameRecording, addUploadedRecording, ...suggestions,
   }}>{children}</CatalogContext.Provider>;
 }
 

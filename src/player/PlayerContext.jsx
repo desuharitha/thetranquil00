@@ -4,11 +4,13 @@ import { usePlayCounts } from '../state/PlayCountsContext.jsx';
 import { createListenTracker } from './listenTracker.js';
 import { useSongLifecycle } from '../state/SongLifecycleContext.jsx';
 import { isArchived } from '../services/songLifecycle.js';
+import { useCatalog } from '../state/CatalogContext.jsx';
 
 const PlayerContext = createContext(null);
 
 export function PlayerProvider({ children }) {
   const { recordPlay } = usePlayCounts();
+  const { metadata } = useCatalog();
   const lifecycle = useSongLifecycle();
   const availability = useRef(lifecycle);
   availability.current = lifecycle;
@@ -45,7 +47,9 @@ export function PlayerProvider({ children }) {
   const generation = useRef(0);
   const resume = useRef(0);
   const wantPlay = useRef(false);
-  const raw = queue[index] ?? null;
+  // Apply shared name edits without changing the source request or restarting audio.
+  const displayQueue = useMemo(() => queue.map(track => ({ ...track, title: metadata[track.id]?.title ?? track.title })), [queue, metadata]);
+  const raw = displayQueue[index] ?? null;
   const current = raw ? { ...raw, duration } : null;
   state.current = { queue, index, shuffle, repeat, position };
 
@@ -252,10 +256,10 @@ export function PlayerProvider({ children }) {
         try { navigator.mediaSession.setActionHandler(action, null); } catch { /* Unsupported action. */ }
       }
     };
-  }, [raw?.id, playing, attempt, media, next, previous, seek]);
+  }, [raw?.id, raw?.title, playing, attempt, media, next, previous, seek]);
 
   const value = useMemo(() => ({
-    queue, index, current, playing, position, duration, buffering, error, shuffle, repeat, volume, muted, expanded, queueOpen,
+    queue: displayQueue, index, current, playing, position, duration, buffering, error, shuffle, repeat, volume, muted, expanded, queueOpen,
     playQueue, playItem, previous, next: () => next(false), toggle, seek,
     toggleShuffle: () => setShuffle(x => !x), setShuffle,
     cycleRepeat: () => setRepeat(r => r === 'off' ? 'all' : r === 'all' ? 'one' : 'off'),
@@ -263,7 +267,7 @@ export function PlayerProvider({ children }) {
     toggleMute: () => setMuted(m => !m),
     jumpTo: i => { if (i >= 0 && i < queue.length) select(i); },
     setExpanded, setQueueOpen, setMediaHost,
-  }), [queue, index, current, playing, position, duration, buffering, error, shuffle, repeat, volume, muted, expanded, queueOpen, playQueue, playItem, previous, next, toggle, seek, select, setMediaHost]);
+  }), [queue, displayQueue, index, current, playing, position, duration, buffering, error, shuffle, repeat, volume, muted, expanded, queueOpen, playQueue, playItem, previous, next, toggle, seek, select, setMediaHost]);
 
   return <PlayerContext.Provider value={value}>{children}<div ref={parking} hidden aria-hidden="true" /></PlayerContext.Provider>;
 }

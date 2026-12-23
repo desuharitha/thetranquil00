@@ -98,3 +98,20 @@ test('listeners can read availability without accessing the private audit', asyn
   assert.equal(life.data().state, 'active');
   await denied(deleteDoc(doc(a, 'songLifecycle', 'restore')));
 });
+
+test('only owners can rename shared songs; audio locations and unrelated metadata remain intact', async () => {
+  const ref = doc(a, 'catalog', 'metadata');
+  await setDoc(ref, { recordings: {
+    rename: { title: 'Original title', album: 'Test album', categories: ['Solo'], objectKey: 'uploads/test.mp3' },
+    another: { title: 'Another song' },
+  } });
+  await updateDoc(ref, { 'recordings.rename.title': 'Updated shared title' });
+  const result = (await getDoc(doc(b, 'catalog', 'metadata'))).data().recordings;
+  assert.equal(result.rename.title, 'Updated shared title');
+  assert.equal(result.rename.objectKey, 'uploads/test.mp3');
+  assert.equal(result.rename.album, 'Test album');
+  assert.deepEqual(result.rename.categories, ['Solo']);
+  assert.equal(result.another.title, 'Another song');
+  await denied(updateDoc(doc(outsider, 'catalog', 'metadata'), { 'recordings.rename.title': 'Unauthorized change' }));
+  await denied(updateDoc(doc(unverified, 'catalog', 'metadata'), { 'recordings.rename.title': 'Unverified change' }));
+});
