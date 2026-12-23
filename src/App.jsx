@@ -14,6 +14,8 @@ import { CatalogProvider, useCatalog } from './state/CatalogContext.jsx';
 import { resolveTrackTags } from './services/libraryGroups.js';
 import { PlayCountsProvider, usePlayCounts } from './state/PlayCountsContext.jsx';
 import { Upload } from './screens/Upload.jsx';
+import { SongLifecycleProvider, useSongLifecycle } from './state/SongLifecycleContext.jsx';
+import { isArchived } from './services/songLifecycle.js';
 
 /* Hash routing keeps GitHub Pages happy under /thetranquil00/ with no server rewrites.
    Format: #/name[/arg][?q=..&type=..] */
@@ -75,6 +77,7 @@ function Shell() {
   const mainRef = useRef(null);
   const lib = useLibrary();
   const catalog = useCatalog();
+  const lifecycle = useSongLifecycle();
   const { current } = usePlayer();
 
   const navigate = useCallback((r, { replace = false } = {}) => {
@@ -109,15 +112,17 @@ function Shell() {
         records.set(id, { ...record, id, sourceId: id, folderId: 'uploads', artworkUrl: null });
       }
     }
-    const media = [...records.values()].map(track => {
+    const allMedia = [...records.values()].map(track => {
       const master = catalog.metadata[track.id] ?? {};
       const masterCategories = master.categories ?? track.categories ?? [];
       return { ...track, album: master.album ?? track.album, masterCategories,
         categories: resolveTrackTags(masterCategories, lib.trackCategories?.[track.id]) };
     });
-    return { ...base, media, byId: Object.fromEntries(media.map(track => [track.id, track])),
+    const media = lifecycle.ready ? allMedia.filter(track => !isArchived(lifecycle.lifecycle, track.id)) : [];
+    return { ...base, media, allMedia, archivedById: Object.fromEntries(allMedia.filter(track => isArchived(lifecycle.lifecycle, track.id)).map(track => [track.id, track])),
+      byId: Object.fromEntries(media.map(track => [track.id, track])),
       playlists: [...base.playlists, ...lib.playlists] };
-  }, [base, lib.playlists, lib.trackCategories, catalog.metadata]);
+  }, [base, lib.playlists, lib.trackCategories, catalog.metadata, lifecycle.ready, lifecycle.lifecycle]);
   const isOn = (n) => (n.match ?? [n.key]).includes(route.name);
   const onSearch = (v) => (BROWSE.includes(route.name) || ['album', 'language', 'category'].includes(route.name)
     ? navigate({ ...route, q: v || undefined }, { replace: true })
@@ -176,13 +181,14 @@ function Shell() {
         <div className="content">
           <AccountControls />
           {error && <p role="alert" className="error">{error}</p>}
+          {lifecycle.error && <p role="alert" className="error">{lifecycle.error}</p>}
           {!data && !error && <div className="loading" role="status">Loading collection…</div>}
           {data && route.name === 'home' && <Home data={data} />}
           {data && BROWSE.includes(route.name) && <Browse data={data} route={route} navigate={navigate} mode={route.name} />}
           {data && route.name === 'playlists' && <PlaylistsIndex data={data} navigate={navigate} />}
           {data && route.name === 'playlist' && <PlaylistScreen data={data} id={route.arg} navigate={navigate} />}
           {data && ['album', 'language', 'category'].includes(route.name) && <LibraryGroups data={data} kind={route.name} route={route} />}
-          {route.name === 'upload' && <Upload />}
+          {route.name === 'upload' && <Upload tracks={data?.allMedia ?? []} />}
         </div>
       </main>
 
@@ -201,5 +207,5 @@ function Shell() {
 }
 
 export default function App() {
-  return <AccountProvider><CatalogProvider><LibraryProvider><PlayCountsProvider><PlayerProvider><Shell /></PlayerProvider></PlayCountsProvider></LibraryProvider></CatalogProvider></AccountProvider>;
+  return <AccountProvider><CatalogProvider><LibraryProvider><PlayCountsProvider><SongLifecycleProvider><PlayerProvider><Shell /></PlayerProvider></SongLifecycleProvider></PlayCountsProvider></LibraryProvider></CatalogProvider></AccountProvider>;
 }

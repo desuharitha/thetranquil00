@@ -2,11 +2,16 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { getMediaService } from '../services/mediaService.js';
 import { usePlayCounts } from '../state/PlayCountsContext.jsx';
 import { createListenTracker } from './listenTracker.js';
+import { useSongLifecycle } from '../state/SongLifecycleContext.jsx';
+import { isArchived } from '../services/songLifecycle.js';
 
 const PlayerContext = createContext(null);
 
 export function PlayerProvider({ children }) {
   const { recordPlay } = usePlayCounts();
+  const lifecycle = useSongLifecycle();
+  const availability = useRef(lifecycle);
+  availability.current = lifecycle;
   const countPlay = useRef(recordPlay);
   countPlay.current = recordPlay;
   const listenTracker = useRef(null);
@@ -45,6 +50,8 @@ export function PlayerProvider({ children }) {
   state.current = { queue, index, shuffle, repeat, position };
 
   const attempt = useCallback(() => {
+    const selected = state.current.queue[state.current.index];
+    if (!selected || !availability.current.ready || isArchived(availability.current.lifecycle, selected.id)) return;
     const sourceGeneration = generation.current;
     wantPlay.current = true;
     setError('');
@@ -67,9 +74,26 @@ export function PlayerProvider({ children }) {
   }, []);
   const playQueue = useCallback((items, startIndex = 0, startAt = 0) => {
     if (!items?.length) return;
-    setQueue(items);
-    select(Math.max(0, Math.min(items.length - 1, startIndex)), Math.max(0, startAt));
+    if (!availability.current.ready) return;
+    const allowed = items.filter(track => !isArchived(availability.current.lifecycle, track.id));
+    if (!allowed.length) return;
+    const selectedId = items[Math.max(0, Math.min(items.length - 1, startIndex))]?.id;
+    setQueue(allowed);
+    select(Math.max(0, allowed.findIndex(track => track.id === selectedId)), Math.max(0, startAt));
   }, [select]);
+  useEffect(() => {
+    const allowed = queue.filter(track => lifecycle.ready && !isArchived(lifecycle.lifecycle, track.id));
+    if (allowed.length === queue.length) return;
+    if (!allowed.some(track => track.id === raw?.id)) {
+      wantPlay.current = false;
+      listenTracker.current = null;
+      media.pause();
+      setPlaying(false);
+      setIndex(-1);
+      setExpanded(false);
+    } else setIndex(allowed.findIndex(track => track.id === raw.id));
+    setQueue(allowed);
+  }, [lifecycle.ready, lifecycle.lifecycle, queue, raw?.id, media]);
   const playItem = useCallback((item, context) => {
     const list = context?.length ? context : [item];
     playQueue(list, Math.max(0, list.findIndex(m => m.id === item.id)));
@@ -81,7 +105,7 @@ export function PlayerProvider({ children }) {
   const next = useCallback((auto = false) => {
     const { queue: q, index: i, shuffle: sh, repeat: rp } = state.current;
     if (!q.length) return;
-    if (auto && rp === 'one') {
+    if (auto && rp === 'one' && q[i]) {
       const eventId = crypto.randomUUID();
       listenTracker.current = createListenTracker(() => countPlay.current(q[i].id, eventId));
       media.currentTime = 0; attempt(); return;

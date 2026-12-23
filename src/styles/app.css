@@ -586,3 +586,17 @@ ol { list-style: none; margin: 0; padding: 0; }
 .upload-form label { display: grid; gap: 6px; }
 .upload-form input, .upload-form select { min-width: 0; width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); }
 .upload-form button { justify-self: start; }
+.manage-songs { margin-top: 36px; padding-top: 24px; border-top: 1px solid var(--line); }
+.manage-songs .pills { flex-wrap: wrap; margin: 18px 0; }
+.manage-search { display: grid; gap: 8px; max-width: 560px; }
+.manage-search input, .upload-form textarea { width: 100%; padding: 12px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+.manage-song-list, .manage-request-list { list-style: none; padding: 0; }
+.manage-song-list { max-height: 420px; overflow-y: auto; }
+.manage-song-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.manage-song-list li > span { min-width: 0; overflow-wrap: anywhere; }
+.manage-song-list small { display: block; color: var(--muted); }
+.manage-song-list button { flex-shrink: 0; }
+.manage-request-list li { padding: 16px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.manage-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+.manage-audit { display: block; margin-top: 4px; color: var(--muted); }
+@media (max-width: 600px) { .manage-song-list li { align-items: flex-start; flex-direction: column; } }

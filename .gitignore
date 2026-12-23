@@ -5,3 +5,5 @@ dist/
 
 # Local media metadata, credentials must never be committed
 .media/
+*-debug.log
+*-debug.*.log

@@ -72,6 +72,66 @@ service cloud.firestore {
         && request.resource.data.recordings is map;
       allow delete: if false;
     }
+    match /songDeletionRequests/{requestId} {
+      function lifeAfter() {
+        return getAfter(/databases/$(database)/documents/songLifecycle/$(resource.data.trackId)).data;
+      }
+      function unchangedRequest() {
+        return request.resource.data.trackId == resource.data.trackId
+          && request.resource.data.title == resource.data.title
+          && request.resource.data.reason == resource.data.reason
+          && request.resource.data.requestedBy == resource.data.requestedBy
+          && request.resource.data.requestedAt == resource.data.requestedAt;
+      }
+      allow read: if isOwner();
+      allow create: if isOwner()
+        && request.resource.data.keys().hasOnly(['trackId', 'title', 'reason', 'status', 'requestedBy', 'requestedAt'])
+        && request.resource.data.trackId is string
+        && request.resource.data.trackId.matches('^[A-Za-z0-9_-]{1,160}$')
+        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 200
+        && request.resource.data.reason is string && request.resource.data.reason.size() > 0 && request.resource.data.reason.size() <= 500
+        && request.resource.data.status == 'pending'
+        && request.resource.data.requestedBy == request.auth.uid
+        && request.resource.data.requestedAt == request.time
+        && (!exists(/databases/$(database)/documents/songLifecycle/$(request.resource.data.trackId))
+          || get(/databases/$(database)/documents/songLifecycle/$(request.resource.data.trackId)).data.state == 'active');
+      allow update: if isOwner() && unchangedRequest() && (
+        (resource.data.status == 'pending'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewedAt'])
+          && request.resource.data.reviewedBy == request.auth.uid && request.resource.data.reviewedAt == request.time
+          && ((request.resource.data.status == 'cancelled' && resource.data.requestedBy == request.auth.uid)
+            || (resource.data.requestedBy != request.auth.uid
+              && (request.resource.data.status == 'rejected'
+                || (request.resource.data.status == 'approved' && lifeAfter().state == 'archived'
+                  && lifeAfter().requestId == requestId && lifeAfter().updatedAt == request.time)))))
+        || (resource.data.status == 'approved' && request.resource.data.status == 'restored'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'restoredBy', 'restoredAt'])
+          && request.resource.data.restoredBy == request.auth.uid && request.resource.data.restoredAt == request.time
+          && lifeAfter().state == 'active' && lifeAfter().requestId == requestId && lifeAfter().updatedAt == request.time)
+      );
+      allow delete: if false;
+    }
+    match /songLifecycle/{trackId} {
+      function validTransition() {
+        let requestId = request.resource.data.requestId;
+        let before = get(/databases/$(database)/documents/songDeletionRequests/$(requestId)).data;
+        let after = getAfter(/databases/$(database)/documents/songDeletionRequests/$(requestId)).data;
+        return request.resource.data.keys().hasOnly(['state', 'requestId', 'updatedAt'])
+          && request.resource.data.updatedAt == request.time
+          && before.trackId == trackId && after.trackId == trackId
+          && ((request.resource.data.state == 'archived'
+              && (!exists(/databases/$(database)/documents/songLifecycle/$(trackId)) || resource.data.state == 'active')
+              && before.status == 'pending' && after.status == 'approved'
+              && after.requestedBy != request.auth.uid && after.reviewedBy == request.auth.uid
+              && after.reviewedAt == request.time)
+            || (request.resource.data.state == 'active' && resource.data.state == 'archived'
+              && resource.data.requestId == requestId && before.status == 'approved' && after.status == 'restored'
+              && after.restoredBy == request.auth.uid && after.restoredAt == request.time));
+      }
+      allow read: if true;
+      allow create, update: if isOwner() && validTransition();
+      allow delete: if false;
+    }
     match /users/{userId}/library/main {
       allow read, delete: if request.auth != null && request.auth.uid == userId;
       allow create, update: if request.auth != null && request.auth.uid == userId

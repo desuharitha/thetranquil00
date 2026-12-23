@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useCatalog } from '../state/CatalogContext.jsx';
 import { inspectAudio, uploadServiceUrl, uploadSong } from '../services/uploads.js';
 import { normalizeCategories } from '../services/libraryGroups.js';
+import { ManageSongs } from './ManageSongs.jsx';
 
-export function Upload() {
+export function Upload({ tracks = [] }) {
   const catalog = useCatalog();
   const [file, setFile] = useState(null);
   const [title, setTitle] = useState('');
@@ -48,7 +49,9 @@ export function Upload() {
   }
   if (!catalog.isOwner) return <div className="empty"><h1>Owner access required</h1><p>Sign in with an owner account to upload a song.</p></div>;
   return <section>
-    <header className="page-head"><h1>Upload a song</h1></header>
+    <header className="page-head"><h1>Upload a song</h1>
+      <button className="btn btn-ghost" onClick={() => document.getElementById('manage-songs-title')?.scrollIntoView({ behavior: 'smooth' })}>Manage existing songs</button>
+    </header>
     <p className="muted">MP3 or M4A · Up to 25 MiB · Uploaded recordings become publicly playable.</p>
     {!uploadServiceUrl && <p role="status">The upload service is awaiting Cloudflare configuration.</p>}
     <form className="upload-form" onSubmit={submit} onChange={() => { attempt.current = null; setUploaded(null); }}>
@@ -74,5 +77,6 @@ export function Upload() {
     {busy && <div role="status"><progress value={progress} max="100" aria-label="Audio upload progress" /> {progress}%{progress === 100 ? ' · Registering recording…' : ''}</div>}
     {error && <p role="alert" className="error">{error}</p>}
     {uploaded && <p role="status">Uploaded {uploaded.title}. <a href="#/library?type=audio">Open Library</a></p>}
+    <ManageSongs tracks={tracks} />
   </section>;
 }

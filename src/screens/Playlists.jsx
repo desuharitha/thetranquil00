@@ -47,6 +47,7 @@ export function PlaylistScreen({ data, id, navigate }) {
   const pl = playlists.find((p) => p.id === id);
   if (!pl) return <div className="empty"><h1>Playlist not found</h1><a className="btn btn-ghost" href="#/playlists">All playlists</a></div>;
   const items = pl.itemIds.map((i) => byId[i]).filter(Boolean);
+  const unavailable = pl.itemIds.map(i => data.archivedById?.[i]).filter(Boolean);
   const total = items.reduce((a, m) => a + m.duration, 0);
   const folderName = (fid) => folders.find((f) => f.id === fid)?.name ?? '';
 
@@ -67,7 +68,7 @@ export function PlaylistScreen({ data, id, navigate }) {
             ? <PlaylistTitle key={pl.id} playlist={pl} rename={lib.renamePlaylist} />
             : <h1>{pl.title}</h1>}
           {pl.description && <p className="muted">{pl.description}</p>}
-          <p className="pl-stats">Tranquil · {items.length} {items.length === 1 ? 'item' : 'items'}{items.length ? `, ${fmt(total)}` : ''}</p>
+          <p className="pl-stats">Tranquil · {items.length} {items.length === 1 ? 'item' : 'items'}{items.length ? `, ${fmt(total)}` : ''}{unavailable.length ? ` · ${unavailable.length} unavailable` : ''}</p>
         </div>
       </header>
       <div className="pl-actions">
@@ -102,11 +103,15 @@ export function PlaylistScreen({ data, id, navigate }) {
       ) : (
         <div className="empty">
           <Icon name="playlist" size={40} />
-          <h2>This playlist is empty</h2>
-          <p className="muted">Use the <strong>+</strong> button on any recording to add it here.</p>
+          <h2>{unavailable.length ? 'No available recordings' : 'This playlist is empty'}</h2>
+          <p className="muted">{unavailable.length ? 'Archived recordings remain linked to this playlist.' : <>Use the <strong>+</strong> button on any recording to add it here.</>}</p>
           <a className="btn btn-ghost" href="#/library">Browse library</a>
         </div>
       )}
+      {unavailable.length > 0 && <section aria-label="Unavailable recordings"><h2>Unavailable recordings</h2>
+        <p className="muted">These songs are in Obsolete. They return here automatically if restored.</p>
+        <ul>{unavailable.map(track => <li key={track.id}>{track.title} · Unavailable</li>)}</ul>
+      </section>}
     </div>
   );
 }
